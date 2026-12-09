@@ -39,7 +39,7 @@ describe("StatusPill", () => {
     expect(container.firstElementChild?.className).toContain("emerald");
     rerender(<BoolPill label="estopped" value invert />);
     expect(container).toHaveTextContent("yes");
-    expect(container.firstElementChild?.className).toContain("red");
+    expect(container.firstElementChild?.className).toContain("rose");
   });
 });
 
