@@ -19,16 +19,14 @@ spec.loader.exec_module(suite)
 
 def test_online_services_do_not_hide_motor_fault_and_stale_recording(tmp_path, monkeypatch):
     monkeypatch.setattr(suite, "ROOT", tmp_path)
-    monkeypatch.setattr(
-        suite.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout="active\n")
-    )
+    monkeypatch.setattr(suite, "unit_states", lambda: dict.fromkeys(suite.UNITS, "active"))
 
     def fetch(url):
         if url.endswith("control/state"):
             return {"armed": False, "safety_state": "fault"}
         if url.endswith("robot/status"):
             return {"backend": "real", "torque_state": "off"}
-        return {"live": True}
+        return {"live": True, "age_seconds": 0.1}
 
     monkeypatch.setattr(suite, "fetch", fetch)
     path = tmp_path / "data/real/mcap/status.json"
@@ -165,7 +163,19 @@ def test_restart_stops_then_reinstalls_and_starts(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(suite.subprocess, "run", lambda command, **kwargs: calls.append(command))
     monkeypatch.setattr(suite.shutil, "copyfile", lambda *args: None)
-    monkeypatch.setattr(suite, "status", lambda: {"all_local_online": True})
+    # Exercise opening with the motor API ready and auxiliary services offline.
+    states = iter(
+        (
+            {"all_local_online": True},
+            {"all_local_online": False, "motor": {"backend": "real"}},
+        )
+    )
+    monkeypatch.setattr(suite, "status", lambda: next(states))
+    monkeypatch.setattr(
+        suite,
+        "inspection",
+        lambda report: suite.OrchestratorStatus(services=[], preflight=None),
+    )
     opened = []
     monkeypatch.setattr(suite.webbrowser, "open", opened.append)
     suite.main()

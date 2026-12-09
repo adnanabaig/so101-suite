@@ -203,6 +203,17 @@ of falling back to a simulator.
 
 ## Suite surfaces
 
+The robot software lives in [`src/so101/`](src/so101/). The workstation shell,
+dashboard, rig configuration, mechanical assets, and development tools support
+it from separate directories. The [codebase tour](docs/codebase-tour.md) maps
+those boundaries.
+
+Open **SoTeleop** for leader control and MCAP capture. Open **Learn → SoBrain**
+to select and replay an episode. The header **Errors** panel reports workstation
+service status and saved preflight findings. The
+[research roadmap](docs/plans/research-roadmap.md) tracks the bench and software
+work in parallel.
+
 | Layer | Where | What |
 | --- | --- | --- |
 | **Control plane** | `src/so101/services/robot_manager.py` | Single hardware owner, exclusive leases, heartbeat/watchdog, deadman, sequence/TTL checks, faults, the E-stop / Halt / Collapse stops, servo health monitoring and SQLite audit ([docs/control-plane-safety.md](docs/control-plane-safety.md)) |

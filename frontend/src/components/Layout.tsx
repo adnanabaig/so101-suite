@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -6,14 +7,15 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { ChevronRight, Menu, X } from "lucide-react";
 import { useNow } from "../hooks/useNow";
 import { useTelemetry } from "../hooks/useTelemetry";
 import { ErrorBoundary, UpdateBanner, useUpdateAvailable } from "./ErrorBoundary";
+import ErrorLog from "./ErrorLog";
 import SafetyBanners from "./safety/SafetyBanners";
 import SafetyBar from "./safety/SafetyBar";
-import { NAV_ITEMS, routeLabel } from "./navigation";
+import { NAV_ITEMS, WORKSPACES, routeLabel } from "./navigation";
 import { SafetyProvider } from "./safety/SafetyProvider";
 import { ShortcutsProvider } from "./shortcuts/ShortcutsProvider";
 import { ToastProvider } from "./ui/Toast";
@@ -92,9 +94,13 @@ function Sidebar({
   id?: string;
   compact?: boolean;
 }) {
+  const location = useLocation();
+  const learn = WORKSPACES.find((workspace) => workspace.path === "/learn");
+  const requested = new URLSearchParams(location.search).get("section");
+  const activeLearn = learn?.sections.find((section) => section.id === requested) ?? learn?.sections[0];
   return (
     <nav id={id} ref={navRef} aria-label="Main" className="flex h-full flex-col bg-slate-950/95">
-      <div className={`flex h-16 shrink-0 items-center border-b border-white/5 ${compact ? "justify-center" : "px-5"}`}>
+      <div className={`flex h-16 shrink-0 items-center border-b border-slate-800 ${compact ? "justify-center" : "px-5"}`}>
         <span className="text-sm font-bold tracking-wide text-white">SO101</span>
       </div>
 
@@ -102,17 +108,18 @@ function Sidebar({
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
+                  <Fragment key={item.to}>
                   <NavLink
-                    key={item.to}
                     to={item.to}
                     end={item.end}
+                    aria-current={item.to === "/learn" ? "location" : "page"}
                     onClick={onNavigate}
                     title={item.label}
                     className={({ isActive }) =>
-                      `group flex items-center rounded-xl text-sm font-medium transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${compact ? "mx-auto h-12 w-12 justify-center" : "gap-3 px-3 py-2.5"} ${
+                      `group flex items-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-300 ${compact ? "mx-auto h-12 w-12 justify-center" : "gap-3 px-3 py-2.5"} ${
                         isActive
-                          ? "bg-cyan-400/10 text-cyan-200 shadow-inner shadow-cyan-900/10"
-                          : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100"
+                          ? "bg-cyan-400/10 text-cyan-200"
+                          : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-100"
                       }`
                     }
                   >
@@ -126,7 +133,7 @@ function Sidebar({
                         {!compact && item.badge && (
                           <span
                             aria-hidden="true"
-                            className="rounded-md border border-white/5 bg-white/5 px-1.5 py-0.5 font-mono text-[8px] text-muted"
+                            className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-muted"
                           >
                             {item.badge}
                           </span>
@@ -135,6 +142,21 @@ function Sidebar({
                       </>
                     )}
                   </NavLink>
+                  {item.to === "/learn" && location.pathname === "/learn" && (
+                    <div role="group" aria-label="Learn pages" className={`space-y-1 border-l border-slate-800 ${compact ? "ml-2" : "ml-4 pl-2"}`}>
+                      {learn?.sections.map((section) => {
+                        const SectionIcon = section.icon;
+                        const active = section.id === activeLearn?.id;
+                        return <Link key={section.id} to={`/learn?section=${section.id}`} title={section.label} onClick={onNavigate}
+                          aria-current={active ? "page" : undefined}
+                          className={`flex items-center rounded-lg text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-300 ${compact ? "mx-auto h-9 w-9 justify-center" : "gap-3 px-3 py-2"} ${active ? "bg-cyan-400/10 text-cyan-200" : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"}`}>
+                          <SectionIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                          <span className={compact ? "sr-only" : undefined}>{section.label}</span>
+                        </Link>;
+                      })}
+                    </div>
+                  )}
+                  </Fragment>
                 );
               })}
       </div>
@@ -225,7 +247,8 @@ function Shell({ children }: { children: ReactNode }) {
       )}
 
       <div className={`lg:pl-20 ${operate ? "lg:flex lg:h-dvh lg:flex-col" : ""}`}>
-        <header aria-label="Global robot stops" className="fixed right-3 top-3 z-50 rounded-xl bg-slate-950/90 p-1 shadow-lg backdrop-blur-sm">
+        <header aria-label="Global robot stops" className="fixed right-3 top-3 z-50 flex items-center gap-1.5 rounded-xl bg-slate-950/90 p-1 shadow-lg backdrop-blur-sm sm:gap-2">
+          <ErrorLog />
           <SafetyBar compact />
         </header>
         <button

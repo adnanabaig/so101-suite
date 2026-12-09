@@ -29,10 +29,10 @@ describe("Layout navigation drawer (F22, F27)", () => {
   test("three workspace links replace categories and the redundant footer", async () => {
     backend.statusExtra = { stop_kinds: ["estop", "halt", "collapse"] };
     await renderShell("/operate");
-    expect(screen.getByRole("main")).toHaveAccessibleName("Operate");
+    expect(screen.getByRole("main")).toHaveAccessibleName("SoTeleop");
     const navigation = screen.getByRole("navigation", { name: "Main" });
     const links = within(navigation).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["Operate", "Learn", "System"]);
+    expect(links.map((link) => link.textContent)).toEqual(["SoTeleop", "Learn", "System"]);
     expect(links[0]).toHaveAttribute("href", "/operate");
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(navigation.parentElement).toHaveClass("w-20");
@@ -50,7 +50,30 @@ describe("Layout navigation drawer (F22, F27)", () => {
     expect(screen.queryByTestId("connection-indicator")).not.toBeInTheDocument();
     const stops = screen.getByRole("banner", { name: "Global robot stops" });
     expect(stops).toHaveClass("fixed", "right-3", "top-3");
-    expect(within(stops).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Halt", "E-stop"]);
+    expect(within(stops).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Error log", "Halt", "E-stop"]);
+  });
+
+  test("orchestrator lights and bounded service diagnostics share the preflight panel", async () => {
+    backend.statusExtra = { backend: "real", mock: false, torque_state: "off" };
+    backend.route("GET", "/api/orchestrator/status", () => Response.json({
+      services: [
+        { id: "so101-motor.service", label: "Motor API", state: "ready", detail: "Robot API responding", journal: [] },
+        { id: "so101-foxglove.service", label: "Foxglove", state: "offline", detail: "Service exited", code: "service_failed", journal: ["Worker exited with status 1"] },
+      ],
+      preflight: { overall: "fail", created_at: "2026-12-09T05:20:00Z", checks: [{
+        id: "serial_ports", key: "serial_ports", title: "Serial ports", status: "fail", message: "Follower USB absent",
+      }] },
+    }));
+    await renderShell("/operate");
+    fireEvent.click(screen.getByRole("button", { name: "Error log" }));
+    const log = within(screen.getByRole("region", { name: "Error log" }));
+    expect(log.getByRole("list", { name: "Service status" })).toHaveTextContent("Motor API · ready");
+    expect(log.getByText("service_failed")).toBeInTheDocument();
+    fireEvent.click(log.getByText("Journal · so101-foxglove.service"));
+    expect(log.getByText("Worker exited with status 1")).toBeVisible();
+    expect(log.getByText("Follower USB absent")).toBeInTheDocument();
+    expect(log.getByRole("button", { name: "Run preflight" })).toBeInTheDocument();
+    expect(backend.callsTo("/api/preflight")).toHaveLength(0);
   });
 
   test("opening the drawer makes the page inert but never the stops", async () => {

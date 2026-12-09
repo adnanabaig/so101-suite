@@ -275,8 +275,8 @@ export default function Diagnostics() {
       {confirmDialog}
       <PageHeader
         eyebrow="System health"
-        title="Diagnostics & audit"
-        description="Run readiness checks, inspect connected devices, and correlate safety and control-plane events."
+        title="Diagnostics"
+        description="Inspect connected devices and export an audit snapshot. Use the header Error log for service health and preflight."
         icon={ServerCog}
         actions={
           <>
@@ -437,7 +437,8 @@ export default function Diagnostics() {
         </div>
       </div>
 
-      <Card title="Audit event timeline" subtitle="Newest safety, control, and service events">
+      <details className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <summary className="cursor-pointer font-semibold">Audit event timeline</summary>
         {events.length === 0 ? (
           <EmptyState
             title="No audit events reported"
@@ -463,7 +464,7 @@ export default function Diagnostics() {
             })}
           </div>
         )}
-      </Card>
+      </details>
 
       <div className="flex items-center gap-2 text-[10px] text-muted">
         <SectionLabel>Privacy</SectionLabel>

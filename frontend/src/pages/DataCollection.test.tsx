@@ -32,7 +32,9 @@ async function open() {
 
 test("collection opens cameras, encoder model and one episode workflow without direct recording or motor writes", async () => {
   await open();
-  expect(screen.getByRole("heading", { name: "Operate" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "SoTeleop" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Episode log" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Review episodes in SoBrain" })).toBeVisible();
   expect(screen.getAllByRole("img")).toHaveLength(3);
   expect(screen.getAllByRole("button", { name: "Start Teleop" })).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "Start recording" })).not.toBeInTheDocument();

@@ -44,7 +44,8 @@ test("Start and Stop Teleop automatically open and save one MCAP episode", async
   fireEvent.click(screen.getByRole("button", { name: "Start Teleop" })); await advance(30);
   expect(backend.callsTo("/api/mcap/episodes/start")[0].body).toMatchObject({ task: "move cube", operator_id: expect.any(String) });
   fireEvent.click(screen.getByRole("button", { name: "Stop Teleop" })); await advance(30);
-  expect(screen.getByText("saved")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Episode log" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Episode saved · Open in SoBrain" })).toHaveAttribute("href", "/episodes?episode=episode-1");
   expect(backend.callsTo("/api/mcap/episodes/save")[0].body).toMatchObject({ episode_id: "episode-1" });
   expect(backend.callsTo("/api/teleop/stop")).toHaveLength(1);
   expect(backend.posts().filter((path) => !path.includes("heartbeat"))).toEqual([
@@ -152,11 +153,11 @@ test("the fixed visual stage shows all four cameras while the separate control r
   expect(within(visuals).getByRole("region", { name: "Follower arm" })).toBeInTheDocument();
   expect(within(controls).getByRole("button", { name: "Start Teleop" })).toBeDisabled();
   expect(within(controls).getByRole("button", { name: "Stop Teleop" })).toBeEnabled();
-  expect(within(controls).getByText("Rest pose needs review")).toBeInTheDocument();
-  expect(within(controls).getByText("Space available")).toBeInTheDocument();
-  expect(within(controls).getByText(/^Report:/)).toBeInTheDocument();
-  fireEvent.click(within(controls).getByRole("button", { name: "Refresh report" }));
-  await advance(20);
+  expect(within(controls).getByText("Preflight · review checks")).toBeInTheDocument();
+  expect(within(controls).getByText(/Open Errors beside Halt/)).toBeInTheDocument();
+  expect(within(controls).queryByText("Rest pose needs review")).not.toBeInTheDocument();
+  expect(within(controls).queryByRole("button", { name: "Refresh report" })).not.toBeInTheDocument();
+  expect(within(controls).getByRole("button", { name: "Setup checklist" })).toBeEnabled();
   expect(backend.callsTo("/api/preflight", "POST")).toHaveLength(0);
   expect(backend.callsTo("/api/teleop/start")).toHaveLength(0);
   expect(backend.callsTo("/api/calibration/pose/follower", "POST")).toHaveLength(0);

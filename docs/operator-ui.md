@@ -10,19 +10,22 @@ This page describes how the SO-101 Suite web UI (`frontend/`) behaves around saf
 
 It is written for operators and for anyone who changes the UI.
 
-## Current Operate workspace
+## SoTeleop and SoBrain
 
-Operate places cameras and the encoder view beside one control rail. Start
+SoTeleop places cameras and the encoder view beside one control rail. Start
 Teleop opens an MCAP episode; Stop Teleop saves it and Halts. Idle recording
 services wait for an episode or another named capture activity.
 
+The right rail links to SoBrain and groups secondary actions under **Tools**.
 Inspect live data exposes leader intent, accepted commands, measured joints,
 operating bounds, control-phase timings, motor health and full raw fields.
 Sample age and paused sampling are distinct from connection freshness.
 Camera settings use each relay's capture owner and device-specific saved profiles;
 see [camera timing and appearance](hardware/camera-timing-investigation.md).
 
-Review recordings plays finalized MCAP camera streams and recorded encoder poses
+Open **SoBrain** from the Learn sidebar. Its episode log includes interrupted
+entries and selects finalized recordings for playback. The player renders
+recorded camera streams and encoder poses
 on the episode clock. It sends no robot commands. Changing to a motion operation
 removes the recorded player. Charts use at most 3,000 display points; reported
 control-rate and gap statistics use every raw tick. Missing images and legacy
@@ -31,7 +34,7 @@ use the nearest preceding retained message and are not a lossless raw-message
 browser. Original data remains in MCAP. Data checks and human acceptance are
 separate; saved tuning recordings do not become accepted demonstrations.
 
-Open in Foxglove requests a local desktop launch for the selected/latest saved
+Open in Foxglove requests a local desktop launch for the selected saved
 episode export, preparing an export if necessary. It neither uploads data nor
 replays the physical arm. A successful launch request does not prove the desktop
 window rendered successfully.

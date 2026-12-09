@@ -17,6 +17,8 @@ folders, services, command flow and recording storage in reading order.
 - [Teleop and MCAP workflow](teleop-workflow.md): demonstrations, thumbsticks and motor mapping.
 - [MCAP storage](mcap-storage.md): external volume checks, migration and recording capacity.
 - [Manipulation roadmap and research thesis](plans/2026-10-27-manipulation-roadmap.md): qualification gates, episodes, pick-and-place and learning experiments.
+- [Current research roadmap](plans/research-roadmap.md): parallel bench and software work and the next evidence to collect.
+- [Robot error codes](operations/error-codes.md): active codes, preflight findings, and reserved future identifiers.
 - [Camera mounting brief](hardware/camera-mount-brief.md): D435i with existing supports; future CAD requirements.
 - [Simulation](simulation.md): hardware-free development and physics.
 - [Troubleshooting](troubleshooting.md): diagnostic paths.

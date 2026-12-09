@@ -11,17 +11,21 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
+from types import SimpleNamespace
+
+from so101.bringup.preflight import load_latest_report
+from so101.services.mcap_sessions import recorder_status
+from so101.services.orchestrator import (
+    UNITS,
+    OrchestratorStatus,
+    add_service_journal,
+    recorder_healthy,
+    service_statuses,
+    unit_states,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-UNITS = (
-    "so101-motor.service",
-    "so101-arm-camera.service",
-    "so101-camera-1.service",
-    "so101-camera-2.service",
-    "so101-realsense.service",
-    "so101-foxglove.service",
-    "so101-recording.service",
-)
+CAMERAS = ("obsbot", "camera_1", "camera_2", "realsense")
 
 
 def require_idle_restart():
@@ -78,15 +82,7 @@ def fetch(url):
 
 
 def status():
-    result = {"services": {}}
-    for unit in UNITS:
-        state = subprocess.run(
-            ["systemctl", "--user", "is-active", unit],
-            capture_output=True,
-            text=True,
-            start_new_session=True,
-        ).stdout.strip()
-        result["services"][unit] = {"state": state}
+    result = {"services": {unit: {"state": state} for unit, state in unit_states().items()}}
     for name, url in (
         ("motor", "http://127.0.0.1:8000/api/robot/status"),
         ("control", "http://127.0.0.1:8000/api/control/state"),
@@ -98,22 +94,14 @@ def status():
     ):
         try:
             result[name] = fetch(url)
+            if name in CAMERAS:
+                facts = result[name]
+                facts["live"] = facts.get("live") is True and 0 <= facts.get("age_seconds", 999) < 2
         except Exception as exc:
             result[name] = {"online": False, "error": str(exc)}
-    try:
-        recording = json.loads((ROOT / "data/real/mcap/status.json").read_text())
-        recording["fresh"] = time.time() - recording["updated_at"] < 5
-        recording["healthy"] = recording["fresh"] and (
-            (recording.get("ready") and time.time() - recording.get("api_received_at", 0) < 5)
-            or (
-                recording["active"]
-                and recording.get("bytes", 0) > 0
-                and time.time() - recording.get("telemetry_received_at", 0) < 5
-            )
-        )
-        result["recording"] = recording
-    except (OSError, ValueError, KeyError) as exc:
-        result["recording"] = {"healthy": False, "error": str(exc)}
+    recording = recorder_status(ROOT / "data/real")
+    recording["healthy"] = recorder_healthy(recording)
+    result["recording"] = recording
     result["upload"] = {"enabled": False, "state": "awaiting destination and recording selection"}
     result["all_local_online"] = (
         all(item["state"] == "active" for item in result["services"].values())
@@ -130,6 +118,18 @@ def status():
         "note": "Service availability is not calibration or motion qualification",
     }
     return result
+
+
+def inspection(report) -> OrchestratorStatus:
+    services = service_statuses(
+        {unit: info["state"] for unit, info in report["services"].items()},
+        motor_ready=report["motor"].get("backend") == "real",
+        cameras={name: report[name] for name in CAMERAS},
+        recording=report["recording"],
+    )
+    add_service_journal(services)
+    settings = SimpleNamespace(data_dir=ROOT / "data/real", backend="real")
+    return OrchestratorStatus(services=services, preflight=load_latest_report(settings))
 
 
 def start_services():
@@ -172,13 +172,25 @@ def main():
             )
         subprocess.run(["systemctl", "--user", "stop", "so101-suite.target", *UNITS], check=True)
     report = status()
-    if args.open and report["all_local_online"]:
+    if args.open and report["motor"].get("backend") == "real":
         webbrowser.open(f"http://127.0.0.1:8000/teleop?refresh={time.time_ns()}")
+    orchestrator = inspection(report)
     if args.json:
+        report["orchestrator"] = orchestrator.model_dump(mode="json")
         print(json.dumps(report, indent=2))
         return
-    for name, item in report["services"].items():
-        print(f"{name.removeprefix('so101-').removesuffix('.service'):14} {item['state']}")
+    for service in orchestrator.services:
+        print(f"{service.label:22} {service.state:9} {service.detail}")
+        for message in service.journal:
+            print(f"  {message}")
+    if orchestrator.preflight is None:
+        print("Hardware preflight: no saved report")
+    else:
+        preflight = orchestrator.preflight
+        print(f"Hardware preflight: {preflight.overall} · {preflight.created_at}")
+        for check in preflight.checks:
+            if check.status in {"fail", "warn"} or (check.status == "skip" and check.blocking):
+                print(f"  {check.title} · {check.message}")
     for name in ("obsbot", "camera_1", "camera_2", "realsense"):
         camera = report[name]
         measured = camera.get("actual_preview_fps")

@@ -78,6 +78,7 @@ export interface StopFields {
 
 export interface RobotStatus extends StopFields {
   mode: string;
+  fault?: string | null;
   follower_connected: boolean;
   leader_connected: boolean;
   estopped: boolean;
@@ -1375,7 +1376,7 @@ export interface McapStatus {
     path?: string;
     error?: string;
   };
-  cameras: Record<string, { live: boolean; age_seconds?: number; actual_preview_fps?: number }>;
+  cameras: Record<string, { live: boolean; age_seconds?: number; actual_preview_fps?: number; error?: string | null; detected?: boolean }>;
   active: McapEpisode | null;
   episodes: McapEpisode[];
 }
@@ -1595,6 +1596,20 @@ export const getEvents = () =>
  */
 export const getLatestPreflight = () =>
   api.get<PreflightReport>("/api/preflight/latest");
+export const runHardwarePreflight = () =>
+  api.post<PreflightReport>("/api/preflight", undefined, 45000);
+
+export interface OrchestratorService {
+  id: string;
+  label: string;
+  state: "ready" | "degraded" | "offline" | "unknown";
+  detail: string;
+  code?: string | null;
+  journal: string[];
+}
+
+export const getOrchestratorStatus = () =>
+  api.get<{ services: OrchestratorService[]; preflight: PreflightReport | null }>("/api/orchestrator/status");
 
 // Simulation and tracking intent preview
 export const getSimulationScenarios = () =>

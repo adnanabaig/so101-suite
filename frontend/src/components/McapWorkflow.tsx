@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { api, getCachedCalibrationPose, getCapabilities, getLatestPreflight, getMcapStatus, readCalibrationPose, saveMcapEpisode, startMcapEpisode, startTeleop, stopTeleop } from "../api";
+import { Link } from "react-router-dom";
+import { getCachedCalibrationPose, getCapabilities, getLatestPreflight, getMcapStatus, readCalibrationPose, saveMcapEpisode, startMcapEpisode, startTeleop, stopTeleop } from "../api";
 import { usePolling } from "../hooks/usePolling";
 import { useNow } from "../hooks/useNow";
 import { useDocumentVisible } from "../hooks/useVisibility";
@@ -95,6 +96,7 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
   const poseReceivedAt = pose === sampled.data ? sampled.lastSuccessAt : cached.lastSuccessAt;
   const now = useNow(100);
   const [task, setTask] = useState("");
+  const [savedEpisodeId, setSavedEpisodeId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const starting = useRef(false);
   const cancelled = useRef(false);
@@ -103,7 +105,7 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
   const [showVision, setShowVision] = useState(false);
   const [showJoints, setShowJoints] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
-  const [inspection, setInspection] = useState<"live" | "recordings" | null>(null);
+  const [inspection, setInspection] = useState(false);
   const data = recording.data;
   const teleop = !statusStale && status?.mode === "teleop";
   const recorderLive = data?.recorder.recording === true && !recording.stale;
@@ -130,6 +132,7 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
     if (starting.current) return;
     starting.current = true;
     cancelled.current = false;
+    setSavedEpisodeId(null);
     void act(async () => {
       try {
         await startTeleop({ fps: 30 });
@@ -153,6 +156,7 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
         if (id && !starting.current) {
           const episode = await saveMcapEpisode(id, 1000);
           if (episode.status !== "saved") throw new Error("Episode was interrupted; review the capture before using it.");
+          setSavedEpisodeId(episode.id);
           episodeId.current = null;
         }
       } catch (caught) { saveError = caught; }
@@ -170,14 +174,13 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
   const poseLive = useControl
     ? hasLiveObservation && !transportStale && !statusStale
     : Boolean(cachedPose && encoderSampleFresh(cachedPose.captured_at, poseReceivedAt, now) && !(watching ? sampled.stale || sampled.error : cached.stale) && !statusStale);
-  const saved = data?.episodes.filter((episode) => episode.status === "saved").length ?? 0;
   const samplingPaused = Boolean(observation && !poseLive && !teleop && status?.mode === "idle" && !statusStale && !transportStale && !watching);
   const cameras = Object.entries(data?.cameras ?? {}).sort(([first], [second]) => (first === "obsbot" ? -1 : second === "obsbot" ? 1 : first.localeCompare(second)));
 
   return <div data-testid="operate-workflow" className="grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,3fr)_minmax(280px,1fr)] lg:overflow-hidden">
     <section aria-label="Live cameras and arm" data-testid="operate-visuals" className="grid min-h-0 gap-3 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] lg:overflow-hidden">
       <div aria-label="Cameras" className="grid min-h-0 grid-cols-2 gap-2 lg:auto-rows-fr">
-        {cameras.map(([name, camera]) => <CameraTile key={name} name={name} paused={inspection !== null} live={camera.live && !recording.stale} fps={camera.actual_preview_fps} />)}
+        {cameras.map(([name, camera]) => <CameraTile key={name} name={name} paused={inspection} live={camera.live && !recording.stale} fps={camera.actual_preview_fps} />)}
         {!cameras.length && <p className="col-span-2 p-5 text-sm text-slate-400">Waiting for camera status.</p>}
       </div>
       <section aria-label="Follower arm" className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
@@ -197,7 +200,6 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
         <div className="space-y-1 text-xs text-slate-400" role="status">
           <p className={recorderReady ? "text-emerald-300" : "text-amber-200"}>MCAP {!data && !recording.error ? "checking service…" : recorderLive ? "recording" : recorderReady ? "ready · waiting for activity" : "unavailable"}</p>
           <p>{teleop ? "Leader teleop running" : "Leader teleop stopped"} · {data?.active ? "● Episode recording" : "No episode open"}</p>
-          {data && <p className="font-mono text-slate-200">{saved} saved recordings · review required</p>}
         </div>
         <label className="block text-xs text-slate-400">Episode task
           <input className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-sm text-white focus:border-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-400/40"
@@ -209,6 +211,10 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
           <Button variant="danger" onClick={end}>Stop Teleop</Button>
         </div>
         <p className="text-[11px] text-muted">Start opens an MCAP episode automatically. Stop saves it and Halts; the hold-to-Collapse timer applies. Halt and E-stop above act immediately.</p>
+        <Link className="inline-flex text-xs font-semibold text-cyan-300 underline underline-offset-2"
+          to={savedEpisodeId ? `/episodes?episode=${encodeURIComponent(savedEpisodeId)}` : "/episodes"}>
+          {savedEpisodeId ? "Episode saved · Open in SoBrain" : "Review episodes in SoBrain"}
+        </Link>
         {!teleop && blockers.length > 0 && <details className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-2">
           <summary className="cursor-pointer text-xs font-medium text-amber-200">Motion blocked · view required checks</summary>
           <ul className="mt-2 space-y-1 text-xs text-amber-100/80">{blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>
@@ -218,21 +224,7 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
 
       <details key={readinessInitiallyOpen ? "requested" : "default"} open={readinessInitiallyOpen} className="border-t border-slate-800 pt-3">
         <summary className="cursor-pointer text-xs font-semibold text-cyan-300">Preflight · {preflight.data?.ready_for_hardware && !preflight.stale ? "passed" : "review checks"}</summary>
-        <div className="mt-3 space-y-3 text-xs text-slate-400">
-          {preflight.data?.created_at && <p>Report: {new Date(preflight.data.created_at).toLocaleString()}</p>}
-          {preflight.error && <p role="status">{preflight.error.message}</p>}
-          {!preflight.data && <p>No current preflight report. Run so101 preflight in a terminal with the workstation idle.</p>}
-          {preflight.data?.checks.map((check) => <section key={check.key} className="rounded-lg border border-slate-800 p-2">
-            <h3 className={check.status === "pass" ? "text-emerald-300" : check.blocking ? "text-amber-200" : "text-slate-300"}>{check.title} · {check.status}</h3>
-            <p className="mt-1">{check.message}</p>
-            {check.remediation && <p className="mt-1 text-slate-300">{check.remediation}</p>}
-          </section>)}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={preflight.refresh}>Refresh report</Button>
-            <Button variant="secondary" onClick={() => setShowSetup(true)}>Setup checklist</Button>
-          </div>
-          <p>Refreshing reads saved results; it never runs hardware checks automatically.</p>
-        </div>
+        <p className="mt-2 text-xs text-slate-400">Open Errors beside Halt to run preflight and review the results.</p>
       </details>
 
       <section className="space-y-3 border-t border-slate-800 pt-3">
@@ -253,20 +245,9 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
       </section>
 
       <section className="space-y-3 border-t border-slate-800 pt-3">
-        <h2 className="text-sm font-semibold">Episode log</h2>
-        {!data ? <p className="text-xs text-slate-400">Loading recordings…</p> : data.episodes.length === 0 ? <p className="text-xs text-slate-400">Your first saved demonstration will appear here.</p> :
-          <ul className="space-y-2 text-xs">{data?.episodes.slice().reverse().map((episode) => <li key={episode.id} className="rounded-lg bg-slate-950 p-2">
-            <p className="flex justify-between gap-2"><span className="font-mono">{episode.id.slice(0, 8)}</span><span>{episode.status}</span></p>
-            <p className="mt-1 text-slate-400">{episode.task || "Untitled"}</p>
-          </li>)}</ul>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setInspection("live")}>Inspect live data</Button>
-          <Button variant="secondary" onClick={() => setInspection("recordings")}>Review recordings</Button>
-          <Button variant="secondary" disabled={busy || status?.mode !== "idle" || statusStale || !saved}
-            onClick={() => act(async () => {
-              const latest = data?.episodes.slice().reverse().find((episode) => episode.status === "saved");
-              if (latest) await api.post(`/api/mcap/reviews/${latest.id}/open-foxglove`, {}, 60000);
-            })}>Open in Foxglove</Button>
+          <Button variant="secondary" onClick={() => setInspection(true)}>Inspect live data</Button>
+          <Button variant="secondary" onClick={() => setShowSetup(true)}>Setup checklist</Button>
         </div>
         <button className="text-xs text-slate-400 underline" onClick={() => setShowVision(!showVision)}>{showVision ? "Close computer vision tools" : "Computer vision diagnostics"}</button>
         {showVision && <MotorVisionPanel />}
@@ -276,8 +257,8 @@ export default function McapWorkflow({ extraControls, readinessInitiallyOpen = f
     <Dialog open={showSetup} title="Workstation setup" size="wide" actions={<Button variant="secondary" onClick={() => setShowSetup(false)}>Close setup</Button>}>
       {showSetup && <ReadinessChecklist />}
     </Dialog>
-    <Dialog open={inspection !== null} title="Data inspection" size="workspace" actions={<Button variant="secondary" onClick={() => setInspection(null)}>Close inspection</Button>}>
-      {inspection && <Suspense fallback={<p role="status">Loading inspection workspace…</p>}><InspectionWorkspace initialTab={inspection} /></Suspense>}
+    <Dialog open={inspection} title="Data inspection" size="workspace" actions={<Button variant="secondary" onClick={() => setInspection(false)}>Close inspection</Button>}>
+      {inspection && <Suspense fallback={<p role="status">Loading inspection workspace…</p>}><InspectionWorkspace /></Suspense>}
     </Dialog>
   </div>;
 }

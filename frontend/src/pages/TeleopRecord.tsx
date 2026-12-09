@@ -64,7 +64,7 @@ export default function TeleopRecord({ tools, readinessInitiallyOpen = false }: 
   const [nativeRecording, setNativeRecording] = useState(false);
   const { status } = useSafety();
   return <div className="lg:h-full lg:min-h-0">
-    <h1 className="sr-only">Operate</h1>
+    <h1 className="sr-only">SoTeleop</h1>
     <McapWorkflow readinessInitiallyOpen={readinessInitiallyOpen} extraControls={<section className="space-y-3">
       <h2 className="text-sm font-medium">Tools</h2>
       <Button variant="secondary" onClick={() => setManual(true)}>Open manual controls</Button>

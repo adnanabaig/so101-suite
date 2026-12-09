@@ -9,10 +9,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request, Response
 
+from ...bringup.preflight import load_latest_report
 from ...bringup.serial_ports import permission_remediation, port_naming_hint
-from ...config import describe_sources, settings_sources
+from ...config import describe_sources, get_settings, settings_sources
 from ...hardware.backend import (
     SIM_EXTRA_REMEDIATION,
     Backend,
@@ -21,11 +22,39 @@ from ...hardware.backend import (
 )
 from ...hardware.calibration import CalibrationResult, counts_as_missing
 from ...hardware.cameras import configured_streams
+from ..guard import DEFAULT_ALLOWED_HOSTS, GuardPolicy
+from ..mcap_sessions import recorder_status, relay_status
+from ..orchestrator import OrchestratorStatus, add_service_journal, service_statuses, unit_states
 from ..robot_manager import get_manager
 from ..schemas import DiagnosticCheck, DiagnosticsResponse
 from ..store import get_store
 
 router = APIRouter(tags=["operations"])
+
+
+@router.get("/api/orchestrator/status", response_model=OrchestratorStatus)
+def orchestrator_status(request: Request, response: Response) -> OrchestratorStatus:
+    """Inspect service health and the saved preflight without reading the motor buses."""
+    settings = get_settings()
+    services = service_statuses(
+        unit_states(),
+        motor_ready=current_backend(settings) == "real",
+        cameras=relay_status(),
+        recording=recorder_status(settings.data_dir),
+    )
+    same_origin_only = GuardPolicy(frozenset(DEFAULT_ALLOWED_HOSTS), frozenset(), frozenset())
+    if (
+        request.client is not None
+        and request.client.host in {"127.0.0.1", "::1"}
+        and request.headers.get("sec-fetch-site") in {None, "same-origin", "none"}
+        and same_origin_only.check(
+            request.headers.raw, scheme=request.url.scheme, check_origin=True
+        )
+        is None
+    ):
+        add_service_journal(services)
+    response.headers["Cache-Control"] = "no-store"
+    return OrchestratorStatus(services=services, preflight=load_latest_report(settings))
 
 
 def _check(

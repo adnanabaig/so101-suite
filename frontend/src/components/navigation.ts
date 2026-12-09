@@ -6,6 +6,7 @@ import {
   CircleGauge,
   Database,
   FlaskConical,
+  ListVideo,
   Radio,
   Settings,
   SlidersHorizontal,
@@ -58,23 +59,24 @@ const LEGACY_GROUPS: ReadonlyArray<{ label: string; items: readonly NavItem[] }>
 ];
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { to: "/operate", label: "Operate", icon: Camera, shortcut: "t" },
+  { to: "/operate", label: "SoTeleop", icon: Camera, shortcut: "t" },
   { to: "/learn", label: "Learn", icon: Database, shortcut: "d" },
   { to: "/system", label: "System", icon: Wrench, shortcut: "s" },
 ];
 
 export const WORKSPACES = [
-  { path: "/operate", label: "Operate", sections: [
+  { path: "/operate", label: "SoTeleop", sections: [
     { id: "collection", label: "Data collection", legacy: "/teleop" },
     { id: "overview", label: "Overview", legacy: "/" },
     { id: "simulation", label: "Digital twin", legacy: "/simulation" },
     { id: "connect", label: "Quest & hands", legacy: "/connect" },
   ] },
   { path: "/learn", label: "Learn", sections: [
-    { id: "datasets", label: "Datasets", legacy: "/datasets" },
-    { id: "training", label: "Training", legacy: "/training" },
-    { id: "models", label: "Models", legacy: "/models" },
-    { id: "evaluation", label: "Evaluation", legacy: "/eval" },
+    { id: "datasets", label: "Datasets", legacy: "/datasets", icon: Database },
+    { id: "episodes", label: "SoBrain", legacy: "/episodes", icon: ListVideo },
+    { id: "training", label: "Training", legacy: "/training", icon: ChartNoAxesCombined },
+    { id: "models", label: "Models", legacy: "/models", icon: BrainCircuit },
+    { id: "evaluation", label: "Evaluation", legacy: "/eval", icon: FlaskConical },
   ] },
   { path: "/system", label: "System", sections: [
     { id: "diagnostics", label: "Diagnostics", legacy: "/diagnostics" },
@@ -107,7 +109,7 @@ export const NOT_FOUND_LABEL = "Page not found";
 export function routeLabel(pathname: string, search = ""): string {
   const workspace = WORKSPACES.find((candidate) => candidate.path === pathname);
   if (workspace) {
-    if (workspace.path === "/operate") return "Operate";
+    if (workspace.path === "/operate") return workspace.label;
     const section = workspace.sections.find((candidate) => candidate.id === new URLSearchParams(search).get("section")) ?? workspace.sections[0];
     return `${workspace.label} · ${section.label}`;
   }

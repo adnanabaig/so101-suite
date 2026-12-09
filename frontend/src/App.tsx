@@ -17,6 +17,7 @@ const Simulation = lazy(() => import("./pages/Simulation"));
 const Connect = lazy(() => import("./pages/Connect"));
 const Diagnostics = lazy(() => import("./pages/Diagnostics"));
 const AgentLab = lazy(() => import("./pages/AgentLab"));
+const EpisodeExplorer = lazy(() => import("./pages/EpisodeExplorer"));
 
 const SECTION_PAGES = {
   collection: TeleopRecord,
@@ -31,6 +32,7 @@ const SECTION_PAGES = {
   calibration: Calibration,
   settings: Settings,
   agent: AgentLab,
+  episodes: EpisodeExplorer,
 };
 
 export function Workspace({ workspace }: { workspace: (typeof WORKSPACES)[number] }) {
@@ -63,7 +65,7 @@ function SectionWorkspace({ workspace }: { workspace: (typeof WORKSPACES)[number
   const Page = SECTION_PAGES[selected.id];
   return (
     <div className="space-y-5">
-      <nav aria-label={`${workspace.label} views`} className="flex flex-wrap gap-1 rounded-xl border border-white/5 bg-slate-950/70 p-1.5">
+      {workspace.path !== "/learn" && <nav aria-label={`${workspace.label} views`} className="flex flex-wrap gap-1 rounded-xl border border-white/5 bg-slate-950/70 p-1.5">
         {workspace.sections.map((section) => {
           const next = new URLSearchParams(params);
           next.set("section", section.id);
@@ -78,7 +80,7 @@ function SectionWorkspace({ workspace }: { workspace: (typeof WORKSPACES)[number
             </Link>
           );
         })}
-      </nav>
+      </nav>}
       <Suspense fallback={<RouteFallback />}>
         <Page key={selected.id} />
       </Suspense>

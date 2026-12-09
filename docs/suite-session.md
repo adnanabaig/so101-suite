@@ -1,16 +1,21 @@
 # Run the Suite while you use it
 
-From the G15 terminal:
+From the Suite checkout on the workstation:
 
 ```bash
-/home/adnan/so101-suite/so101
+./so101
 ```
 
-This starts the Suite, opens Operate, and stays in that terminal until shutdown.
+This starts the Suite, opens SoTeleop, and stays in that terminal until shutdown.
 It does not arm motors or reset safety latches. Only one foreground session can
 own the services at a time. The existing `up`, `down`, `restart`, and `status`
 commands remain available; `so101 session --open` explicitly selects this mode.
 Use the full checkout path to avoid the older installation on PATH.
+
+The launcher runs real preflight when the motor API becomes available. Open
+**Errors** beside Halt for the same saved preflight, current service lights,
+and journal messages from failed workstation units. The dashboard can open
+while the follower is powered off for maintenance.
 
 ## First Ctrl+C: Halt, then safe shutdown
 

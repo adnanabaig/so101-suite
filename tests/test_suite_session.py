@@ -167,7 +167,8 @@ runner.ROOT=pathlib.Path({str(tmp_path)!r})
 state={{"torque_state":"on","torque_unconfirmed":False,"estopped":False}}
 runner.suite.require_idle_restart=lambda:None
 runner.suite.start_services=lambda:None
-runner.suite.status=lambda:{{"all_local_online":True}}
+runner.suite.status=lambda:{{"all_local_online":False,"motor":{{"backend":"real"}}}}
+runner.report_hardware_preflight=lambda shutdown:print("PREFLIGHT",flush=True)
 runner.suite.fetch=lambda url:dict(state)
 def stop(kind):
  print("STOP:"+kind,flush=True)

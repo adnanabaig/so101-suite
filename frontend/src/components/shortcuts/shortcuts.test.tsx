@@ -66,7 +66,7 @@ describe("navigation shortcuts", () => {
     press("G");
     press("T");
     await advance(10);
-    expect(page()).toHaveAccessibleName("Operate");
+    expect(page()).toHaveAccessibleName("SoTeleop");
   });
 
   test("a letter alone, a late letter, or an unknown letter does nothing", async () => {
@@ -225,7 +225,7 @@ describe("navigating while the deadman is held", () => {
     press("g", deadman);
     press("o", deadman);
     await advance(10);
-    expect(page()).toHaveAccessibleName("Operate");
+    expect(page()).toHaveAccessibleName("SoTeleop");
     expect(backend.callsTo("/api/control/disarm").map((call) => call.body)).toEqual([{ lease_id: "lease-1" }]);
     expect(backend.callsTo("/api/control/lease/lease-1", "DELETE")).toHaveLength(1);
     const sent = backend.callsTo("/api/control/command").length;

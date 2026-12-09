@@ -7,6 +7,10 @@ import { WORKSPACES } from "./components/navigation";
 import { TelemetryProvider } from "./hooks/useTelemetry";
 import { installFakeBackend, installFakeWebSocket, settle } from "./test/harness";
 
+vi.mock("./components/InspectionWorkspace", () => ({
+  LiveInspection: () => <p>Live data</p>,
+  RecordedInspection: () => <p>Episode list</p>,
+}));
 vi.mock("./pages/TeleopRecord", () => ({ default: ({ tools }: { tools?: ReactNode }) => <><h1>Collection view</h1>{tools}</> }));
 vi.mock("./pages/Dashboard", () => ({ default: () => <h1>Overview view</h1> }));
 vi.mock("./pages/Simulation", () => ({ default: () => <h2>Simulation view</h2> }));
@@ -43,29 +47,32 @@ test.each(WORKSPACES.flatMap((workspace) => workspace.sections.map((section) => 
     await open(`${section.legacy}?arm=leader&joint=2&section=wrong#details`);
     expect(screen.getByTestId("address")).toHaveTextContent(`${workspace.path}?arm=leader&joint=2&section=${section.id}#details`);
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
-    expect(links).toHaveLength(3);
-    expect(links.find((link) => link.getAttribute("aria-current") === "page")).toHaveTextContent(workspace.label);
-    expect(screen.getByRole("main")).toHaveAccessibleName(workspace.path === "/operate" ? "Operate" : `${workspace.label} · ${section.label}`);
+    expect(links).toHaveLength(workspace.path === "/learn" ? 3 + workspace.sections.length : 3);
+    expect(links.find((link) => link.getAttribute("aria-current") === "page")).toHaveTextContent(workspace.path === "/learn" ? section.label : workspace.label);
+    expect(screen.getByRole("main")).toHaveAccessibleName(workspace.path === "/operate" ? workspace.label : `${workspace.label} · ${section.label}`);
     expect(screen.getByRole("button", { name: "E-stop" })).toBeInTheDocument();
   },
 );
 
-test("Operate keeps collection mounted, has no tabs, and opens specialist tools only on demand", async () => {
+test("SoTeleop keeps collection mounted, has no tabs, and opens specialist tools only on demand", async () => {
   await open("/operate");
   const stop = screen.getByRole("button", { name: "E-stop" });
   expect(screen.getByRole("heading", { name: "Collection view" })).toBeInTheDocument();
-  expect(screen.queryByRole("navigation", { name: "Operate views" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "SoTeleop views" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Simulation view" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Simulation tools" }));
   await screen.findByRole("heading", { name: "Simulation view" });
   expect(screen.getByRole("heading", { name: "Collection view" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "E-stop" })).toBe(stop);
-  expect(document.title).toBe("Operate · SO-101");
+  expect(document.title).toBe("SoTeleop · SO-101");
   fireEvent.click(screen.getByRole("button", { name: "Close tools" }));
   await settle();
   expect(screen.queryByRole("heading", { name: "Simulation view" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Learn" }));
   await screen.findByRole("heading", { name: "Datasets view" });
+  expect(screen.queryByRole("navigation", { name: "Learn views" })).not.toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "SoBrain" }));
+  await screen.findByRole("heading", { name: "SoBrain" });
   expect(screen.queryByRole("heading", { name: "Simulation view" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "E-stop" })).toBe(stop);
 });

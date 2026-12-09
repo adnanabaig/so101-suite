@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api, getControlTicks, getMcapReviews, getMcapSnapshot, getMcapTimeline, startMcapPlayback, type ControlTick, type McapTimeline } from "../api";
+import { api, getControlTicks, getMcapReviews, getMcapSnapshot, getMcapTimeline, startMcapPlayback, type ControlTick, type McapReviewItem, type McapTimeline } from "../api";
 import { usePolling } from "../hooks/usePolling";
 import { useNow } from "../hooks/useNow";
 import { useSafety } from "./safety/SafetyProvider";
@@ -91,7 +91,7 @@ const TraceChart = memo(function TraceChart({ ticks }: { ticks: ControlTick[] })
   </section>;
 });
 
-function LiveInspection() {
+export function LiveInspection() {
   const now = useNow(1000);
   const { status, statusStale } = useSafety();
   const cursor = useRef<{ stream: string; seq: number; ticks: ControlTick[]; missing: number }>({ stream: "", seq: 0, ticks: [], missing: 0 });
@@ -229,29 +229,59 @@ function RecordedPlayer({ timeline, review }: { timeline: McapTimeline; review: 
   </div>;
 }
 
-function RecordedInspection() {
+function canPlay(item?: McapReviewItem) {
+  return Boolean(item?.recording_available && item.episode.ended_at_ns);
+}
+
+export function RecordedInspection({ episodeId, onEpisodeChange }: { episodeId?: string; onEpisodeChange?: (id: string) => void } = {}) {
   const { status, statusStale } = useSafety();
   const idle = Boolean(status && status.mode === "idle" && !statusStale);
   const catalog = usePolling(getMcapReviews, 5000);
-  const [selected, setSelected] = useState("");
+  const [ownSelection, setOwnSelection] = useState("");
+  const selected = episodeId ?? ownSelection;
   const recording = catalog.data?.recordings.find((item) => item.episode.id === selected);
-  const timeline = usePolling(() => getMcapTimeline(selected), 0, { enabled: idle && Boolean(selected), key: selected });
-  return <div className="space-y-4">
-    <label className="block text-sm">Recording <select aria-label="Recording" value={selected} onChange={(event) => setSelected(event.target.value)} className="ml-2 max-w-full rounded bg-slate-800 p-2"><option value="">Choose a saved recording</option>{catalog.data?.recordings.map((item) => <option key={item.episode.id} value={item.episode.id} disabled={!item.recording_available}>{item.episode.id.slice(0, 8)} · {item.episode.status} · {item.episode.task || "Untitled"}{!item.recording_available ? " · no finalized MCAP" : ""}</option>)}</select></label>
-    {(catalog.error || timeline.error) && <p role="alert" className="text-amber-200">{catalog.error?.message ?? timeline.error?.message}</p>}
-    {!idle && <p className="text-amber-200">Stop motion before loading or playing a recording. Live inspection remains available.</p>}
-    {idle && selected && timeline.loading && <p role="status">Reading the finalized MCAP index and control samples…</p>}
-    {idle && timeline.data && <RecordedPlayer key={selected} timeline={timeline.data} review={recording?.review} />}
+  const playable = canPlay(recording);
+  const timeline = usePolling(() => getMcapTimeline(selected), 0, { enabled: idle && playable, key: selected });
+  const latest = catalog.data?.recordings.find(canPlay);
+  const select = onEpisodeChange ?? setOwnSelection;
+  return <div className="grid items-start gap-4 xl:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)]">
+    <section aria-label="Episode log" className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+      <h2 className="text-sm font-semibold">Episode log</h2>
+      {latest && <Button variant="secondary" onClick={() => select(latest.episode.id)}>Open latest recording</Button>}
+      {catalog.loading && <p role="status" className="text-sm text-slate-300">Loading episodes…</p>}
+      {catalog.data?.recordings.length === 0 && <p className="text-sm text-slate-300">Your first episode will appear here.</p>}
+      <ul className="max-h-72 space-y-2 overflow-y-auto text-xs xl:max-h-[65vh]">
+        {catalog.data?.recordings.map((item) => {
+          const { episode } = item;
+          const row = <>
+            <span className="flex justify-between gap-2"><span className="font-mono">{episode.id.slice(0, 8)}</span><span className="text-slate-300">{episode.status}</span></span>
+            <span className="mt-1 block break-words text-slate-200">{episode.task || "Untitled"}</span>
+          </>;
+          return <li key={episode.id}>
+            {canPlay(item) ? <button type="button" aria-pressed={selected === episode.id} onClick={() => select(episode.id)}
+              className={`w-full rounded-lg border p-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300 ${selected === episode.id ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-200" : "border-slate-800 bg-slate-950 text-cyan-300 hover:border-slate-500"}`}>{row}</button>
+              : <div className="rounded-lg border border-slate-800 p-2 text-slate-400">{row}<p className="mt-1">No finalized MCAP</p></div>}
+          </li>;
+        })}
+      </ul>
+    </section>
+    <div className="min-w-0 space-y-4" aria-label="Episode playback">
+      {(catalog.error || timeline.error) && <p role="alert" className="text-amber-200">{catalog.error?.message ?? timeline.error?.message}</p>}
+      {!idle && <p className="text-amber-200">Stop motion before loading or playing a recording. Live inspection remains available.</p>}
+      {catalog.data && selected && !playable && <p role="status" className="text-sm text-amber-200">This episode has no available finalized MCAP. Choose another recording.</p>}
+      {idle && !selected && latest && <p className="text-sm text-slate-300">Choose an episode to play.</p>}
+      {idle && playable && timeline.loading && <p role="status">Reading the finalized MCAP index and control samples…</p>}
+      {idle && playable && timeline.data && <RecordedPlayer key={selected} timeline={timeline.data} review={recording?.review} />}
+    </div>
   </div>;
 }
 
-export default function InspectionWorkspace({ initialTab = "live" }: { initialTab?: "live" | "recordings" }) {
+export default function InspectionWorkspace() {
   const navigate = useNavigate();
   const { status } = useSafety();
   const [referenceArm, setReferenceArm] = useState<"follower" | "leader">("follower");
-  return <Tabs label="Inspection workspace" defaultSelected={initialTab} tabs={[
+  return <Tabs label="Inspection workspace" tabs={[
     { id: "live", label: "Live data", panel: <LiveInspection /> },
-    { id: "recordings", label: "Recorded episodes", panel: <RecordedInspection /> },
     { id: "cameras", label: "Camera settings", panel: <CameraTuning /> },
     { id: "reference", label: "Home & reference checks", panel: <div className="space-y-4"><p className="text-sm text-slate-300">Check the installed encoder reference with the arm supported and torque off. The check reads every joint and compares installed offsets and ranges; it never searches for mechanical end stops or rewrites calibration. Confirm the physical pose and direction before powered motion.</p><label>Arm <select aria-label="Reference arm" value={referenceArm} onChange={event => setReferenceArm(event.target.value as "follower" | "leader")} className="rounded bg-slate-800 p-2"><option value="follower">Follower</option><option value="leader">Leader</option></select></label><CalibrationPoseView key={referenceArm} arm={referenceArm} initiallyOpen inProgress={status?.mode !== "idle"} controllerActive={status?.mode !== "idle"} onJoint={joint => navigate(`/calibration?arm=${referenceArm}&joint=${joint}`)} /><p className="text-sm text-slate-300">Collapse in the operator controls returns to the saved rest/home pose with the existing speed limit and stop supervision, then verifies torque off. A home pose is a reference inside the operating range, not proof that a joint can safely search its limits. Failed joint checks require a supported manual sweep and reviewed calibration before reuse.</p></div> },
   ]} />;

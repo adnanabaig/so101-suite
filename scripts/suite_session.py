@@ -36,6 +36,34 @@ def post_stop(kind: str) -> None:
         raise RuntimeError(f"{kind} was not acknowledged")
 
 
+def report_hardware_preflight(shutdown: Shutdown) -> None:
+    request = urllib.request.Request(
+        "http://127.0.0.1:8000/api/preflight",
+        method="POST",
+        data=b"{}",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            report = json.load(response)
+        if report.get("backend") != "real" or report.get("rehearsal") is not False:
+            raise RuntimeError("expected a real hardware report")
+        verdict, checks = report["overall"], report["checks"]
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
+        if not shutdown.requested.is_set():
+            print(f"Hardware preflight unavailable · {error}", flush=True)
+        return
+    if shutdown.requested.is_set():
+        return
+    print(f"Hardware preflight · {verdict}", flush=True)
+    for check in checks:
+        if check["status"] in ("fail", "warn") or (
+            check["status"] == "skip" and check.get("blocking", True)
+        ):
+            arm = f" ({check['arm']})" if check.get("arm") else ""
+            print(f"  {check['title']}{arm} · {check['message']}", flush=True)
+
+
 def force_units(units) -> None:
     subprocess.run(
         ["systemctl", "--user", "stop", "--no-block", *units],
@@ -173,7 +201,8 @@ def run(open_browser: bool) -> None:
             suite.start_services()
             deadline = time.monotonic() + 30
             while not shutdown.requested.is_set():
-                if suite.status()["all_local_online"]:
+                report = suite.status()
+                if report["motor"].get("backend") == "real":
                     print(
                         "Suite running: http://127.0.0.1:8000/operate\n"
                         "Ctrl+C: Halt and safe shutdown. Ctrl+C again: E-stop / force workers.",
@@ -181,9 +210,12 @@ def run(open_browser: bool) -> None:
                     )
                     if open_browser:
                         webbrowser.open(f"http://127.0.0.1:8000/operate?refresh={time.time_ns()}")
+                    threading.Thread(
+                        target=report_hardware_preflight, args=(shutdown,), daemon=True
+                    ).start()
                     break
                 if time.monotonic() >= deadline:
-                    raise RuntimeError("Suite did not become ready; shutting down")
+                    raise RuntimeError("Motor API did not become ready; shutting down")
                 shutdown.requested.wait(0.2)
             shutdown.requested.wait()
         finally:

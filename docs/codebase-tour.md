@@ -16,6 +16,11 @@ the UI's encoder view renders joint readings using the robot geometry.
 
 ## Folder map
 
+`src/so101/` is the canonical robot software package. It contains motor
+control, sensor adapters, preflight, data, simulation, and policy code. The
+dashboard, service definitions, and rig configuration are supporting runtime
+inputs. Tests, mechanical design, and project records have their own places.
+
 ```text
 so101-suite/
 ├── so101, services, start       Stable workstation entry commands
