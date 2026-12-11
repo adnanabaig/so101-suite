@@ -253,7 +253,7 @@ export function NativeRecordingWorkspace({ embedded = false }: { embedded?: bool
             {[teleopStart.err, teleopStop.err].map(
               (message, index) =>
                 message && (
-                  <p key={index} role="alert" className="text-sm text-red-300">
+                  <p key={index} role="alert" className="text-sm text-rose-300">
                     {message}
                   </p>
                 ),
@@ -379,7 +379,7 @@ export function NativeRecordingWorkspace({ embedded = false }: { embedded?: bool
           {[recStart.err, recEpisode.err, recStop.err].map(
             (message, index) =>
               message && (
-                <p key={index} role="alert" className="text-sm text-red-300">
+                <p key={index} role="alert" className="text-sm text-rose-300">
                   {message}
                 </p>
               ),

@@ -19,19 +19,17 @@ export function PageHeader({
   const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
     <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-      <div className="flex min-w-0 items-start gap-3.5">
+      <div className="flex min-w-0 items-start gap-3">
         {Icon && (
-          <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/15 bg-cyan-400/10 text-cyan-300 shadow-lg shadow-cyan-950/20">
-            <Icon aria-hidden="true" className="h-5 w-5" />
-          </div>
+          <Icon aria-hidden="true" className="mt-1.5 h-5 w-5 shrink-0 text-slate-400" />
         )}
         <div>
           {eyebrow && (
-            <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-500/80">
+            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
               {eyebrow}
             </div>
           )}
-          <Heading className="text-2xl font-black tracking-tight text-white sm:text-3xl">
+          <Heading className="text-2xl font-bold tracking-tight text-white">
             {title}
           </Heading>
           {description && (
@@ -60,21 +58,21 @@ export function MetricTile({
   icon?: LucideIcon;
 }) {
   const tones = {
-    neutral: "text-slate-300 bg-slate-400/5 border-white/5",
+    neutral: "text-slate-300 bg-slate-900/60 border-slate-800",
     cyan: "text-cyan-300 bg-cyan-400/[0.06] border-cyan-300/10",
     green: "text-emerald-300 bg-emerald-400/[0.06] border-emerald-300/10",
     amber: "text-amber-300 bg-amber-400/[0.06] border-amber-300/10",
     red: "text-rose-300 bg-rose-400/[0.06] border-rose-300/10",
   };
   return (
-    <div className={`rounded-2xl border p-4 ${tones[tone]}`}>
+    <div className={`rounded-xl border p-4 ${tones[tone]}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
           {label}
         </span>
         {Icon && <Icon aria-hidden="true" className="h-4 w-4 opacity-70" />}
       </div>
-      <div className="mt-2 text-2xl font-black tracking-tight text-current">{value}</div>
+      <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-current">{value}</div>
       {detail && <div className="mt-1 text-xs text-muted">{detail}</div>}
     </div>
   );
@@ -107,7 +105,7 @@ export function Notice({
     <div className={`flex gap-3 rounded-xl border px-4 py-3 ${styles[tone]}`}>
       <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
       <div>
-        <div className="text-xs font-bold">{title}</div>
+        <div className="text-xs font-semibold">{title}</div>
         {children && <div className="mt-1 text-xs leading-relaxed text-slate-400">{children}</div>}
       </div>
     </div>
@@ -116,7 +114,7 @@ export function Notice({
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted">
+    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
       {children}
     </div>
   );

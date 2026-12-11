@@ -61,6 +61,7 @@ import {
   SectionLabel,
 } from "../components/Workstation";
 import { usePolling } from "../hooks/usePolling";
+import { CHART, CHART_SERIES, CHART_TICK, CHART_TOOLTIP_STYLE } from "../lib/chartTheme";
 import { useTelemetry } from "../hooks/useTelemetry";
 
 type TwinSource = "simulation" | "robot";
@@ -984,22 +985,17 @@ export function SimulationWorkspace({ embedded = false }: { embedded?: boolean }
                   data={previewChart}
                   margin={{ top: 8, right: 12, bottom: 4, left: -8 }}
                 >
-                  <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
+                  <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" />
                   <XAxis
                     dataKey="time"
                     type="number"
                     domain={[0, "dataMax"]}
-                    tick={{ fill: "#64748b", fontSize: 10 }}
+                    tick={CHART_TICK}
                     tickFormatter={(value: number) => `${value.toFixed(1)}s`}
                   />
-                  <YAxis tick={{ fill: "#64748b", fontSize: 10 }} unit="°" />
+                  <YAxis tick={CHART_TICK} unit="°" />
                   <Tooltip
-                    contentStyle={{
-                      background: "#020617",
-                      border: "1px solid #334155",
-                      borderRadius: 8,
-                      fontSize: 11,
-                    }}
+                    contentStyle={CHART_TOOLTIP_STYLE}
                     labelFormatter={(value) => `${Number(value).toFixed(3)} s`}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -1007,7 +1003,7 @@ export function SimulationWorkspace({ embedded = false }: { embedded?: boolean }
                     type="monotone"
                     dataKey="measured"
                     name="Measured"
-                    stroke="#22d3ee"
+                    stroke={CHART_SERIES[0]}
                     strokeWidth={2}
                     dot={false}
                     isAnimationActive={false}
@@ -1016,7 +1012,7 @@ export function SimulationWorkspace({ embedded = false }: { embedded?: boolean }
                     type="monotone"
                     dataKey="target"
                     name="Desired"
-                    stroke="#34d399"
+                    stroke={CHART_SERIES[3]}
                     strokeWidth={1.5}
                     strokeDasharray="5 4"
                     dot={false}
@@ -1026,7 +1022,7 @@ export function SimulationWorkspace({ embedded = false }: { embedded?: boolean }
                     type="monotone"
                     dataKey="error"
                     name="Absolute error"
-                    stroke="#a78bfa"
+                    stroke={CHART_SERIES[1]}
                     strokeWidth={1.2}
                     dot={false}
                     isAnimationActive={false}

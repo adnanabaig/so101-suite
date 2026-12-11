@@ -68,7 +68,7 @@ export function ConnectionIndicator() {
   return (
     <div
       data-testid="connection-indicator"
-      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-white/5 bg-slate-950/60 px-2.5 py-2 shadow-inner shadow-black/20 sm:px-3"
+      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 px-2.5 py-2 sm:px-3"
       title={`${label} (${detail})`}
     >
       <span aria-hidden="true" className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${tone}`}>
@@ -76,7 +76,7 @@ export function ConnectionIndicator() {
       </span>
       <div className="sr-only sm:not-sr-only sm:min-w-0 sm:leading-none">
         <div className="truncate text-[11px] font-semibold text-slate-200">{label}</div>
-        <div className="mt-1 font-mono text-[9px] text-muted">{detail}</div>
+        <div className="mt-1 font-mono text-[10px] tabular-nums text-muted">{detail}</div>
       </div>
     </div>
   );
@@ -227,7 +227,7 @@ function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <div ref={sidebarRef} className="fixed inset-y-0 left-0 z-30 hidden w-20 border-r border-white/5 lg:block">
+      <div ref={sidebarRef} className="fixed inset-y-0 left-0 z-30 hidden w-20 border-r border-slate-800 lg:block">
         <Sidebar id="sidebar-nav" compact />
       </div>
 
@@ -240,7 +240,7 @@ function Shell({ children }: { children: ReactNode }) {
             className="absolute inset-0 bg-black/70 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 w-[min(19rem,88vw)] border-r border-white/10 shadow-2xl">
+          <div className="absolute inset-y-0 left-0 w-[min(19rem,88vw)] border-r border-slate-800 shadow-2xl">
             <Sidebar id={drawerNavId} navRef={drawerNavRef} onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
@@ -255,7 +255,7 @@ function Shell({ children }: { children: ReactNode }) {
           ref={menuButtonRef}
           type="button"
           onClick={() => setMobileOpen((open) => !open)}
-          className="fixed left-3 top-3 z-50 rounded-xl border border-white/10 bg-slate-950 p-2.5 text-slate-300 hover:bg-slate-900 lg:hidden"
+          className="fixed left-3 top-3 z-50 rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-300 hover:bg-slate-900 lg:hidden"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
           aria-controls={mobileOpen ? drawerNavId : undefined}

@@ -26,6 +26,7 @@ import {
   type PolicyPresetOut,
 } from "../api";
 import { usePolling } from "../hooks/usePolling";
+import { CHART, CHART_SERIES, CHART_TOOLTIP_STYLE } from "../lib/chartTheme";
 
 export interface LossPoint {
   step: number;
@@ -449,22 +450,17 @@ function JobDetail({ job }: { job: JobSummary }) {
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={series.points} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
-                <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
-                <XAxis dataKey="step" stroke="#64748b" tick={{ fontSize: 11 }} />
-                <YAxis stroke="#64748b" tick={{ fontSize: 11 }} width={50} domain={["auto", "auto"]} />
+                <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" />
+                <XAxis dataKey="step" stroke={CHART.axisLine} tick={{ fill: CHART.axisText, fontSize: 11 }} />
+                <YAxis stroke={CHART.axisLine} tick={{ fill: CHART.axisText, fontSize: 11 }} width={50} domain={["auto", "auto"]} />
                 <Tooltip
-                  contentStyle={{
-                    background: "#0f172a",
-                    border: "1px solid #1e293b",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  labelStyle={{ color: "#94a3b8" }}
+                  contentStyle={CHART_TOOLTIP_STYLE}
+                  labelStyle={{ color: CHART.tooltipLabel }}
                 />
                 <Line
                   type="monotone"
                   dataKey="loss"
-                  stroke="#22d3ee"
+                  stroke={CHART_SERIES[0]}
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}

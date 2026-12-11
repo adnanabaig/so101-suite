@@ -193,7 +193,7 @@ function MjpegStream({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-2 rounded-md border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:border-slate-600 hover:text-slate-100"
+          className="mt-2 rounded-lg border border-slate-700 px-2 py-1 text-[10px] text-slate-300 hover:border-slate-600 hover:text-slate-100"
         >
           retry stream
         </button>
@@ -291,7 +291,7 @@ function SnapshotStream({ cam, label, onWatchLive }: { cam: string; label: strin
     <button
       type="button"
       onClick={onWatchLive}
-      className="rounded-md border border-slate-600 bg-slate-900/80 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:bg-slate-800"
+      className="rounded-lg border border-slate-600 bg-slate-900/80 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:bg-slate-800"
     >
       Watch live
     </button>
