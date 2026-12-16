@@ -21,6 +21,7 @@ from so101.services.app import create_app  # noqa: E402
 from so101.services.robot_manager import (  # noqa: E402
     ControlConflict,
     ControlRejected,
+    Mode,
     RobotManager,
     StopKind,
     get_manager,
@@ -222,6 +223,137 @@ def test_a_halt_under_a_latched_fault_cuts_torque(client: TestClient):
     assert result.torque_off and not result.holding
     assert manager.follower().bus.torque_enabled is False
     assert manager.status()["stop_state"] == "none"
+
+
+def test_a_fault_during_the_hold_write_prevents_publishing_the_hold(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    manager = get_manager()
+    _armed(manager)
+    follower = manager.follower()
+    hold = follower.hold
+
+    def hold_then_fault(goal):
+        commanded = hold(goal)
+        manager._set_fault("late encoder fault", source="test")
+        return commanded
+
+    monkeypatch.setattr(follower, "hold", hold_then_fault)
+    result = manager.request_stop(StopKind.HALT, reason="halt during fault")
+
+    assert result.torque_off and not result.holding
+    assert not follower.bus.torque_enabled
+    assert manager.status()["stop_state"] == "none"
+    assert manager.fault == "late encoder fault"
+
+
+def test_a_repeated_halt_with_a_new_fault_cuts_the_existing_hold(client: TestClient, supervise):
+    manager = get_manager()
+    _armed(manager)
+    assert manager.request_stop(StopKind.HALT, reason="first halt").holding
+    manager._set_fault("fault after Halt", source="test")
+
+    result = manager.request_stop(StopKind.HALT, reason="repeat halt")
+
+    assert result.torque_off and not result.holding
+    assert manager.status()["stop_state"] == "none"
+    assert not manager.follower().bus.torque_enabled
+
+
+def test_halt_cuts_torque_when_the_control_loop_does_not_exit(client: TestClient, supervise):
+    manager = get_manager()
+    _armed(manager)
+    release = threading.Event()
+    worker = threading.Thread(target=release.wait)
+    worker.start()
+    try:
+        with manager._lock:
+            manager._thread = worker
+            manager.mode = Mode.TELEOP
+        result = manager._dispatch_stop(StopKind.HALT, reason="stalled loop", join_timeout=0.01)
+
+        assert not result.loop_stopped and not result.holding
+        assert result.torque_off
+        assert not manager.follower().bus.torque_enabled
+        assert "loop did not stop" in str(manager.fault)
+    finally:
+        release.set()
+        worker.join(timeout=2)
+
+
+def test_superseded_halt_cannot_revoke_authority_after_stopping_the_loop(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, supervise
+):
+    manager = get_manager()
+    _armed(manager)
+
+    def finish_loop_after_new_stop(*, join_timeout):
+        with manager._lock:
+            manager._stop_transition_serial += 1
+        return True
+
+    with monkeypatch.context() as patch:
+        patch.setattr(manager, "_stop_loop", finish_loop_after_new_stop)
+        result = manager.request_stop(StopKind.HALT, reason="superseded halt")
+
+    assert not result.applied and not result.holding
+    assert manager.control_state()["armed"] is True
+    assert manager.follower().bus.torque_enabled
+
+
+def test_halt_cuts_torque_if_its_hold_sample_cannot_be_published(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, supervise
+):
+    manager = get_manager()
+    _armed(manager)
+
+    def fail_sample(*args, **kwargs):
+        raise RuntimeError("sample publication failed")
+
+    monkeypatch.setattr(manager, "_publish_sample_locked", fail_sample)
+    result = manager.request_stop(StopKind.HALT, reason="unpublished hold")
+
+    assert result.torque_off and not result.holding
+    assert not manager.follower().bus.torque_enabled
+    assert manager.status()["stop_state"] == "none"
+    assert "sample publication failed" in str(manager.fault)
+
+
+@pytest.mark.parametrize("new_owner", ["collapse", "armed-session", "superseding-stop"])
+def test_halt_does_not_publish_a_hold_after_its_authority_changes(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, supervise, new_owner: str
+):
+    manager = get_manager()
+    _armed(manager)
+    follower = manager.follower()
+    hold = follower.hold
+    with manager._lock:
+        manager._armed = False
+        manager._safety_state = "disarmed"
+
+    def hold_then_change_owner(goal):
+        commanded = hold(goal)
+        with manager._lock:
+            if new_owner == "collapse":
+                manager._stop_state = "collapsing"
+            elif new_owner == "armed-session":
+                manager._armed = True
+            else:
+                manager._stop_transition_serial += 1
+        return commanded
+
+    monkeypatch.setattr(follower, "hold", hold_then_change_owner)
+    try:
+        result = manager._dispatch_stop(StopKind.HALT, reason="loop end", loops_only=True)
+
+        assert not result.holding and not result.torque_off
+        assert result.collapsing is (new_owner == "collapse")
+        assert result.applied is (new_owner != "superseding-stop")
+        assert follower.bus.torque_enabled
+    finally:
+        with manager._lock:
+            manager._stop_state = "none"
+            manager._armed = False
 
 
 # --- fallback (category 0) ----------------------------------------------------------

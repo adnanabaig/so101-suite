@@ -1,0 +1,22 @@
+# Local-only preview. The camera relays retain device ownership.
+api:
+  listen: "127.0.0.1:1984"
+  allow_paths: ["/api/webrtc"]
+rtsp:
+  listen: "127.0.0.1:8554"
+webrtc:
+  listen: "127.0.0.1:8555/tcp"
+  ice_servers: []
+  filters:
+    loopback: true
+    networks: [tcp4]
+    ips: ["127.0.0.1"]
+ffmpeg:
+  so101_mjpeg: "-fflags nobuffer -flags low_delay -use_wallclock_as_timestamps 1 -f mpjpeg -i {input}"
+  h264: "-c:v libx264 -g 30 -profile:v high -level:v 4.1 -preset:v superfast -tune:v zerolatency -pix_fmt:v yuv420p -threads 2"
+streams:
+  obsbot: "ffmpeg:http://127.0.0.1:8765/stream.mjpg#input=so101_mjpeg#video=h264"
+  camera_1: "ffmpeg:http://127.0.0.1:8768/stream.mjpg#input=so101_mjpeg#video=h264"
+  camera_2: "ffmpeg:http://127.0.0.1:8769/stream.mjpg#input=so101_mjpeg#video=h264"
+  realsense: "ffmpeg:http://127.0.0.1:8770/stream.mjpg#input=so101_mjpeg#video=h264#width=960"
+  d405: "ffmpeg:http://127.0.0.1:8771/stream.mjpg#input=so101_mjpeg#video=h264"

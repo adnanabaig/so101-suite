@@ -276,7 +276,7 @@ export default function Diagnostics() {
       <PageHeader
         eyebrow="System health"
         title="Diagnostics"
-        description="Inspect connected devices and export an audit snapshot. Use the header Error log for service health and preflight."
+        description="Inspect connected devices and export an audit snapshot. Open Notifications for service health and preflight."
         icon={ServerCog}
         actions={
           <>

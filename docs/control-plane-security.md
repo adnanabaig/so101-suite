@@ -117,6 +117,14 @@ Notes:
   by the watchdog or a mutating command path, never by either read.
 - A `*` entry in `SO101_CORS_ORIGINS` widens CORS for reads only. The guard
   ignores it, so it never allows cross-origin writes.
+- The CV lab (`GET /api/cv/sources`, `/api/cv/frame.jpg`, `/api/cv/stats`)
+  reads the camera relays over loopback HTTP, as the camera snapshot proxy
+  does, and never the motor bus. Because a foreign page can trigger it, the
+  work is bounded: at most 6 views active within 3 s (429 beyond), at most
+  3 frames processed at once, and a view that asks faster than 15 fps gets
+  its cached frame. Views fetch one frame per request instead of holding an
+  MJPEG stream, so the page's connections stay free for Halt and E-stop. The
+  synthetic scene is offered only on mock and sim backends.
 
 ### Installed-artifact test identity
 

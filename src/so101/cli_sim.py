@@ -106,6 +106,28 @@ def _image_size(value: str | None) -> tuple[int, int]:
         raise typer.BadParameter(str(exc), param_hint="--image-size") from None
 
 
+def _camera_sizes(
+    values: list[str] | None, cameras: list[str]
+) -> dict[str, tuple[int, int]] | None:
+    """``camera=WxH`` per observed camera; None lets a checkpoint choose its sizes."""
+    if not values:
+        return None
+    sizes: dict[str, tuple[int, int]] = {}
+    for value in values:
+        camera, sep, size = value.partition("=")
+        camera = camera.strip()
+        if not sep or camera not in cameras or camera in sizes:
+            raise typer.BadParameter(
+                f"use camera=WxH once per observed camera ({cameras}), got {value!r}",
+                param_hint="--camera-size",
+            )
+        try:
+            sizes[camera] = parse_image_size(size)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--camera-size") from None
+    return sizes
+
+
 def _renderer() -> Any:
     """The shared render thread, or exit when this host cannot render."""
 
@@ -744,6 +766,12 @@ def eval_policy(
     image_size: str | None = typer.Option(
         None, "--image-size", help="WxH of observed frames (default: SO101_SIM_IMAGE_SIZE)."
     ),
+    camera_size: list[str] | None = typer.Option(
+        None,
+        "--camera-size",
+        help="camera=WxH per camera (repeatable), e.g. front=1920x1080 wrist_cam=1280x720. "
+        "Default for a recorded-camera checkpoint: its recorded source sizes.",
+    ),
     noise_deg: float = typer.Option(0.0, min=0.0, help="Expert only: joint-target noise."),
     waypoint_noise_mm: float = typer.Option(
         0.0, min=0.0, help="Expert only: grasp/place point noise."
@@ -757,6 +785,7 @@ def eval_policy(
     version = _require_mujoco()
     camera_names = _cameras(cameras)
     size = _image_size(image_size)
+    sizes = _camera_sizes(camera_size, camera_names)
     from .simulation.policy import UnsupportedPolicyError, evaluate
     from .simulation.render import frame_source
 
@@ -781,6 +810,7 @@ def eval_policy(
             cameras=camera_names,
             image_size=size,
             frames=frames,
+            camera_sizes=sizes,
         )
     except UnsupportedPolicyError as exc:
         raise typer.BadParameter(str(exc), param_hint="--policy") from None

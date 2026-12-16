@@ -248,6 +248,20 @@ def test_dry_run_never_takes_lock_or_opens_bus(rig, monkeypatch):
     assert not rig.state["opened"] and not rig.args.output.exists()
 
 
+def test_leader_without_baseline_never_selects_the_follower_default(rig, monkeypatch):
+    """The built-in baseline is the follower recording; a leader run must say so."""
+    rig.args.arm = "leader"
+    rig.args.baseline = None
+    rig.args.dry_run = True
+    monkeypatch.setattr(cal, "standalone_access", lambda *a, **k: pytest.fail("took lock"))
+    monkeypatch.setattr(
+        cal, "load_baseline", lambda *a, **k: pytest.fail("loaded the follower default")
+    )
+    with pytest.raises(ValueError, match="calibrate-arm-manual --arm leader --joint wrist_roll"):
+        run(rig)
+    assert not rig.state["opened"] and not rig.args.output.exists()
+
+
 def test_reference_coverage_requires_a_settled_endpoint_not_a_transient(tmp_path):
     values = [1000] + [1050] * 50 + [2500] * 50
     events = [

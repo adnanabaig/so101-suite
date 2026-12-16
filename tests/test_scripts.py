@@ -20,8 +20,14 @@ def _run_script(name: str, cwd: Path, extra_env: dict[str, str] | None = None) -
     # Without PYTHONPATH, a cwd-relative sys.path hack would import some other
     # so101 (or none) when the script runs outside the repo root.
     env.pop("PYTHONPATH", None)
+    driver_setup = (
+        "sys.modules['cv2'] = sys.modules['pyrealsense2'] = None\n"
+        if name == "find_cameras.py"
+        else ""
+    )
     code = (
         "import runpy, sys\n"
+        f"{driver_setup}"
         f"sys.argv = [{str(script)!r}]\n"
         f"runpy.run_path({str(script)!r}, run_name='__main__')\n"
         "import so101\n"
@@ -67,14 +73,18 @@ def test_setup_motors_prints_both_arms_lerobot_commands_from_any_directory(tmp_p
 
 
 def test_setup_motors_does_not_create_data_directories(tmp_path):
-    _run_script("setup_motors.py", cwd=tmp_path)
-    assert sorted(path.name for path in tmp_path.iterdir()) == []
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    _run_script("setup_motors.py", cwd=cwd)
+    assert list(cwd.iterdir()) == []
 
 
 def test_find_cameras_reports_from_any_directory_without_creating_files(tmp_path):
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
     out = _run_script(
         "find_cameras.py",
-        cwd=tmp_path,
+        cwd=cwd,
         extra_env={"SO101_MOCK": "0", "SO101_BACKEND": "real"},
     )
     # Whatever this host has installed, both sections print and nothing raises.
@@ -82,11 +92,13 @@ def test_find_cameras_reports_from_any_directory_without_creating_files(tmp_path
     assert "Traceback" not in out
     imported_from = Path(out.rsplit("SO101_IMPORTED_FROM=", 1)[1].strip()).resolve()
     assert imported_from.is_relative_to(REPO_ROOT / "src")
-    assert sorted(path.name for path in tmp_path.iterdir()) == []
+    assert list(cwd.iterdir()) == []
 
 
 @pytest.mark.parametrize("backend", ["mock", "sim"])
 def test_find_cameras_script_refuses_non_real_backends(tmp_path, backend):
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
     script = SCRIPTS / "find_cameras.py"
     env = {
         **os.environ,
@@ -97,7 +109,7 @@ def test_find_cameras_script_refuses_non_real_backends(tmp_path, backend):
     env.pop("PYTHONPATH", None)
     proc = subprocess.run(
         [sys.executable, str(script)],
-        cwd=tmp_path,
+        cwd=cwd,
         env=env,
         capture_output=True,
         text=True,
@@ -107,4 +119,4 @@ def test_find_cameras_script_refuses_non_real_backends(tmp_path, backend):
     assert proc.stdout == ""
     assert f"{backend} backend" in proc.stderr
     assert "probes physical USB/video devices" in proc.stderr
-    assert sorted(path.name for path in tmp_path.iterdir()) == []
+    assert list(cwd.iterdir()) == []

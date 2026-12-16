@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+thor_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+sim_home="$thor_root/sim-runtime"
+mkdir -p "$sim_home"
+cd "$sim_home"
+
+export SO101_HOME="$sim_home"
+export SO101_DATA_DIR="$sim_home/data"
+export SO101_DATASETS_DIR="$sim_home/datasets"
+export SO101_OUTPUTS_DIR="$sim_home/outputs"
+export SO101_BACKEND=sim SO101_MOCK=0 SO101_SIM_ENGINE=mujoco
+export SO101_SIM_TASK=pick_place
+export MUJOCO_GL=egl
+export PYTHONPATH="$thor_root/g15-runtime/src"
+exec "$thor_root/robot-probe/bin/python" -m so101.cli "$@"

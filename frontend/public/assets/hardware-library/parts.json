@@ -1,0 +1,398 @@
+[
+  {
+    "group": "base",
+    "label": "Base motor holder",
+    "id": "Follower0",
+    "path": "models/follower_0.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "base",
+    "label": "Arm base",
+    "id": "Follower1",
+    "path": "models/follower_1.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "base",
+    "label": "Base servo",
+    "id": "Follower2",
+    "path": "models/follower_2.stl",
+    "color": [
+      0.21,
+      0.24,
+      0.29
+    ]
+  },
+  {
+    "group": "base",
+    "label": "Controller mounting plate",
+    "id": "Follower3",
+    "path": "models/follower_3.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "shoulder",
+    "label": "Shoulder servo",
+    "id": "Follower4",
+    "path": "models/follower_4.stl",
+    "color": [
+      0.21,
+      0.24,
+      0.29
+    ]
+  },
+  {
+    "group": "shoulder",
+    "label": "Shoulder motor holder",
+    "id": "Follower6",
+    "path": "models/follower_6.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "shoulder",
+    "label": "Shoulder pivot",
+    "id": "Follower8",
+    "path": "models/follower_8.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "upper_arm",
+    "label": "Upper arm servo",
+    "id": "Follower9",
+    "path": "models/follower_9.stl",
+    "color": [
+      0.21,
+      0.24,
+      0.29
+    ]
+  },
+  {
+    "group": "upper_arm",
+    "label": "Upper arm link",
+    "id": "Follower11",
+    "path": "models/follower_11.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "lower_arm",
+    "label": "Forearm link",
+    "id": "Follower13",
+    "path": "models/follower_13.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "lower_arm",
+    "label": "Wrist motor holder",
+    "id": "Follower15",
+    "path": "models/follower_15.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "lower_arm",
+    "label": "Wrist pitch servo",
+    "id": "Follower17",
+    "path": "models/follower_17.stl",
+    "color": [
+      0.21,
+      0.24,
+      0.29
+    ]
+  },
+  {
+    "group": "wrist",
+    "label": "Wrist roll servo (motor 5)",
+    "id": "Follower18",
+    "path": "models/follower_18.stl",
+    "color": [
+      0.21,
+      0.24,
+      0.29
+    ]
+  },
+  {
+    "group": "wrist",
+    "label": "Wrist roll carrier",
+    "id": "Follower20",
+    "path": "models/follower_20.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "gripper",
+    "label": "Gripper servo (motor 6)",
+    "id": "Follower22",
+    "path": "models/follower_22.stl",
+    "color": [
+      0.21,
+      0.24,
+      0.29
+    ]
+  },
+  {
+    "group": "gripper",
+    "label": "Stock fixed jaw and housing",
+    "id": "Follower23",
+    "path": "models/follower_23.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "moving_jaw_so101_v1",
+    "label": "Stock moving jaw",
+    "id": "Follower41",
+    "path": "models/follower_41.stl",
+    "color": [
+      0.74,
+      0.78,
+      0.82
+    ]
+  },
+  {
+    "group": "D405Mount",
+    "label": "Cradle",
+    "id": "D405Part0",
+    "path": "models/d405_0.stl",
+    "color": [
+      0.19,
+      0.67,
+      0.75
+    ]
+  },
+  {
+    "group": "D405Mount",
+    "label": "Rear cap",
+    "id": "D405Part1",
+    "path": "models/d405_1.stl",
+    "color": [
+      0.97,
+      0.55,
+      0.23
+    ]
+  },
+  {
+    "group": "D405Mount",
+    "label": "D405 body envelope",
+    "id": "D405Part2",
+    "path": "models/d405_2.stl",
+    "color": [
+      0.28,
+      0.33,
+      0.4
+    ]
+  },
+  {
+    "group": "D405Mount",
+    "label": "Lens -9 mm reference",
+    "id": "D405Part3",
+    "path": "models/d405_3.stl",
+    "color": [
+      0.07,
+      0.11,
+      0.15
+    ]
+  },
+  {
+    "group": "D405Mount",
+    "label": "Lens +9 mm reference",
+    "id": "D405Part4",
+    "path": "models/d405_4.stl",
+    "color": [
+      0.07,
+      0.11,
+      0.15
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Norma base",
+    "id": "Norma_base",
+    "path": "models/norma_base.stl",
+    "color": [
+      0.2,
+      0.62,
+      0.71
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Drive gear",
+    "id": "Norma_gear",
+    "path": "models/norma_gear.stl",
+    "color": [
+      0.96,
+      0.57,
+      0.18
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Jaw A",
+    "id": "Norma_jaw_a",
+    "path": "models/norma_jaw_a.stl",
+    "color": [
+      0.37,
+      0.73,
+      0.68
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Jaw B",
+    "id": "Norma_jaw_b",
+    "path": "models/norma_jaw_b.stl",
+    "color": [
+      0.37,
+      0.73,
+      0.68
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Rack shield A",
+    "id": "Norma_shield_a",
+    "path": "models/norma_shield_a.stl",
+    "color": [
+      0.52,
+      0.62,
+      0.74
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Rack shield B",
+    "id": "Norma_shield_b",
+    "path": "models/norma_shield_b.stl",
+    "color": [
+      0.52,
+      0.62,
+      0.74
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Wiring bracket",
+    "id": "Norma_wiring_bracket",
+    "path": "models/norma_wiring_bracket.stl",
+    "color": [
+      0.72,
+      0.52,
+      0.36
+    ]
+  },
+  {
+    "group": "NormaTool",
+    "label": "Motor 6 servo",
+    "id": "Norma_servo",
+    "path": "models/norma_servo.stl",
+    "color": [
+      0.25,
+      0.27,
+      0.31
+    ]
+  },
+  {
+    "id": "D405FitCradle",
+    "path": "models/d405_fit_cradle.stl",
+    "label": "Printed fit-test cradle",
+    "group": "D405Fit",
+    "color": [
+      0.12,
+      0.67,
+      0.72
+    ]
+  },
+  {
+    "id": "D405USB",
+    "path": "models/d405_usb_route.stl",
+    "label": "USB cable \u00b7 example route",
+    "group": "D405Connection",
+    "color": [
+      0.83,
+      0.49,
+      0.1
+    ]
+  },
+  {
+    "id": "D405Screw1",
+    "path": "models/d405_wrist_screw_1.stl",
+    "label": "Original wrist screw 1 \u00b7 reference",
+    "group": "D405Fasteners",
+    "color": [
+      0.95,
+      0.73,
+      0.19
+    ]
+  },
+  {
+    "id": "D405Screw2",
+    "path": "models/d405_wrist_screw_2.stl",
+    "label": "Original wrist screw 2 \u00b7 reference",
+    "group": "D405Fasteners",
+    "color": [
+      0.95,
+      0.73,
+      0.19
+    ]
+  },
+  {
+    "id": "D405S2Cradle",
+    "path": "models/d405_s2_cradle.stl",
+    "label": "S2 snug cradle",
+    "group": "D405S2",
+    "color": [
+      0.19,
+      0.67,
+      0.75
+    ]
+  },
+  {
+    "id": "D405S2Cap",
+    "path": "models/d405_s2_cap.stl",
+    "label": "S2 tighter snap cap",
+    "group": "D405S2",
+    "color": [
+      0.97,
+      0.55,
+      0.23
+    ]
+  }
+]

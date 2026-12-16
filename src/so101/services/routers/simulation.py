@@ -315,7 +315,7 @@ def render(
     """One camera frame of the live MuJoCo scene: JPEG, or PNG without an encoder.
 
     503 when the kinematic engine is active or no GL context exists here;
-    422 for an unknown camera, size outside 16x16..1280x960, or format.
+    422 for an unknown camera, size outside 16x16..1920x1080, or format.
     """
 
     simulator = _sim()

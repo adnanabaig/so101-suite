@@ -1,0 +1,105 @@
+PASS  carrier: one closed solid (23.13 cm³)
+PASS  face: one closed solid (22.54 cm³)
+PASS  bracket: one closed solid (27.40 cm³)
+INFO  lens (D405 front-face centre) [-40.0, -2.5, 7.5], axis [0.707, 0.0, -0.707], tilt 45.0° from -z toward the jaws
+PASS  outside the HX zone the split removes only the fastener/dowel holes: 164.5 mm³ removed vs ≤ 211.7 mm³ (teardrop-peak bound) from the hole list
+INFO  HX zone: base 9988 mm³ -> halves 8854 mm³ (pocket, relief, window minus pads)
+PASS  carrier / face do not interpenetrate (-0.00 mm³)
+PASS  nominal horn passes the carrier along +x 0..47 mm (max overlap 0.00 mm³)
+PASS  face reinstalls axially over the seated horn (max overlap 0.00 mm³)
+INFO  operator values A/B/C: rerun with norma-captive-horn/check_split.py --horn-od A --projection B --center-screw-projection C
+PASS  M2 split screw at (11.8, 8.8): wall 1.72 mm around the pilot, 1.27 mm around the clearance hole
+PASS  M2 split screw at (11.8, -13.9): wall 1.72 mm around the pilot, 1.28 mm around the clearance hole
+PASS  M2 split screw at (52.5, 12.85): wall 1.85 mm around the pilot, 1.50 mm around the clearance hole
+PASS  M2 split screw at (52.0, -17.95): wall 1.70 mm around the pilot, 1.35 mm around the clearance hole
+PASS  steel Ø2.0 x 8 dowel at (6.7, 11.7): carrier press socket wall 1.61 mm (5.0 deep), face slip hole wall 2.27 mm (round blind slip hole from z 20.2) — P1-3 needs ≥ 1.5
+PASS  steel Ø2.0 x 8 dowel at (56.3, -17.95): carrier press socket wall 1.65 mm (5.0 deep), face slip hole wall 1.55 mm (round blind slip hole from z 20.2) — P1-3 needs ≥ 1.5
+INFO  split screw (11.8, 8.8): head seat z 19.53; length under head to 0.5 mm short of the pilot bottom 11.0 mm -> M2x10 (4.5 mm in the carrier)
+PASS  split screw head (11.8, 8.8) bottom z 17.73 is recessed above the jaw tops (z 17.0)
+INFO  split screw (11.8, -13.9): head seat z 19.53; length under head to 0.5 mm short of the pilot bottom 11.0 mm -> M2x10 (4.5 mm in the carrier)
+PASS  split screw head (11.8, -13.9) bottom z 17.73 is recessed above the jaw tops (z 17.0)
+INFO  split screw (52.5, 12.85): head seat z 20.00; length under head to 0.5 mm short of the pilot bottom 10.5 mm -> M2x10 (5.0 mm in the carrier)
+PASS  split screw head (52.5, 12.85) bottom z 18.20 is recessed above the jaw tops (z 17.0)
+INFO  split screw (52.0, -17.95): head seat z 20.00; length under head to 0.5 mm short of the pilot bottom 10.5 mm -> M2x10 (5.0 mm in the carrier)
+PASS  split screw head (52.0, -17.95) bottom z 18.20 is recessed above the jaw tops (z 17.0)
+PASS  split screw bodies clear the jaws (open) and gear
+PASS  split screw bodies clear the jaws (mid) and gear
+PASS  split screw bodies clear the jaws (closed) and gear
+INFO  split screws go in from below with the jaws and gear off; they sit outside the rack rails (x 2-8, 43-49) and outside the servo pocket (x 14.8-59.8, y -14.8..9.7)
+PASS  bracket / gear: 0.00 mm³
+PASS  bracket / shield_a: 0.00 mm³
+PASS  bracket / shield_b: 0.00 mm³
+PASS  bracket / wiring_bracket: 0.00 mm³
+PASS  bracket / servo: 0.00 mm³
+PASS  bracket / horn: 0.00 mm³
+PASS  bracket / gear_sweep: 0.00 mm³
+PASS  bracket / face: 0.00 mm³
+PASS  bracket / jaws over the full 54 mm stroke: 0.00 mm³
+PASS  camera / gear: 0.00 mm³
+PASS  camera / shield_a: 0.00 mm³
+PASS  camera / shield_b: 0.00 mm³
+PASS  camera / wiring_bracket: 0.00 mm³
+PASS  camera / servo: 0.00 mm³
+PASS  camera / horn: 0.00 mm³
+PASS  camera / gear_sweep: 0.00 mm³
+PASS  camera / carrier: 0.00 mm³
+PASS  camera / face: 0.00 mm³
+PASS  camera / jaws over the full 54 mm stroke: 0.00 mm³
+PASS  usb_plug_neg / gear: 0.00 mm³
+PASS  usb_plug_neg / shield_a: 0.00 mm³
+PASS  usb_plug_neg / shield_b: 0.00 mm³
+PASS  usb_plug_neg / wiring_bracket: 0.00 mm³
+PASS  usb_plug_neg / servo: 0.00 mm³
+PASS  usb_plug_neg / horn: 0.00 mm³
+PASS  usb_plug_neg / gear_sweep: 0.00 mm³
+PASS  usb_plug_neg / carrier: 0.00 mm³
+PASS  usb_plug_neg / face: 0.00 mm³
+PASS  usb_plug_neg / jaws over the full 54 mm stroke: 0.00 mm³
+PASS  usb_plug_pos / gear: 0.00 mm³
+PASS  usb_plug_pos / shield_a: 0.00 mm³
+PASS  usb_plug_pos / shield_b: 0.00 mm³
+PASS  usb_plug_pos / wiring_bracket: 0.00 mm³
+PASS  usb_plug_pos / servo: 0.00 mm³
+PASS  usb_plug_pos / horn: 0.00 mm³
+PASS  usb_plug_pos / gear_sweep: 0.00 mm³
+PASS  usb_plug_pos / carrier: 0.00 mm³
+PASS  usb_plug_pos / face: 0.00 mm³
+PASS  usb_plug_pos / jaws over the full 54 mm stroke: 0.00 mm³
+PASS  bracket / carrier (pad and key) penetration > 0.05 mm: 0.00 mm³
+PASS  bracket flange seats on the pad face: 793 mm² contact
+INFO  key engagement: overlap if the bracket slid 0.3 mm onto the pad = 255.7 mm³ (key flanks + pad face; confirms the key is inside the groove)
+INFO  bracket shifted -0.25 mm in y: overlap 0.58 mm³ (key flanks take up the play)
+INFO  bracket shifted +0.25 mm in y: overlap 0.58 mm³ (key flanks take up the play)
+PASS  key stop: the bracket's 45° groove end lands on the key top after 0.3 mm of downward (-z) travel: backup vertical location to the screws
+PASS  pad screw spacing 25.0 mm (24-28 required)
+PASS  pad screw at y -15.0, z 46.6: head seats on the flange (4.5) and the driver line along -x is clear for 80 mm
+PASS  pad screw at y 10.0, z 46.6: head seats on the flange (4.5) and the driver line along -x is clear for 80 mm
+INFO  pad screws: M3x10 through a 4.5 mm flange -> 5.5 mm in a 2.6 mm self-tap pilot 6.0 mm deep (pad 6.3 mm thick)
+INFO  camera screws: 2 x M3x8 through the 5.0 mm plate -> 3.0 mm insertion (D405 limit 4 mm)
+PASS  camera screw insertion ≤ 4 mm
+PASS  pad pilot holes (horizontal in the flipped print, teardrop peak to print-up): 0.00 mm² steeper than 45° (bridged 0.00 mm²)
+PASS  pad + key region (x < 9.5, z > 25): 94.08 mm² steeper than 45° (upstream base same region 223.55 mm²)
+INFO  carrier (prints seat-side down): 1465.2 mm² steeper than 45° vs upstream base same half 1579.5 mm² in its native orientation (top face on the bed)
+INFO  face (prints seat-side down): 2281.9 mm² steeper than 45° vs upstream base same half 2259.8 mm² in its native orientation (top face on the bed)
+PASS  bracket (prints foot down): sloped overhang 0.0 mm²
+PASS  bracket horizontal bridges 105.4 mm² (key-groove roof, slot peaks)
+PASS  framing: both tips open/mid/closed + grasp block in view on both imagers, worst margin 0.200
+PASS  range to tips ≥ 70 mm (79.5)
+INFO  tips 0.64-0.64 down the image (M12 target 0.64)
+PASS  no occlusion of the tips: None
+PASS  arm sweep (flex ±95° x roll ±150°, 420 poses) at horn indexing 0°: 0 collisions (bracket + D405 + both USB plugs + pad)
+PASS  arm sweep (flex ±95° x roll ±150°, 420 poses) at horn indexing 90°: 0 collisions (bracket + D405 + both USB plugs + pad)
+PASS  arm sweep (flex ±95° x roll ±150°, 420 poses) at horn indexing 180°: 0 collisions (bracket + D405 + both USB plugs + pad)
+PASS  arm sweep (flex ±95° x roll ±150°, 420 poses) at horn indexing 270°: 0 collisions (bracket + D405 + both USB plugs + pad)
+INFO  ESTIMATE model: cantilever root x 3.0 -> camera near face x -25.2; camera + plate rigid beyond; load at the camera CG x -48.1
+INFO  ESTIMATE bracket bending vertical (about y), 1 g: camera-centre deflection 0.47 µm, slope 2.6 arcsec; min section I 16463 mm⁴
+PASS  ESTIMATE vertical (about y) at 5 g: camera tilt 0.0037° (< 0.05°)
+INFO  ESTIMATE bracket bending lateral (about z), 1 g: camera-centre deflection 0.19 µm, slope 1.0 arcsec; min section I 69520 mm⁴
+PASS  ESTIMATE lateral (about z) at 5 g: camera tilt 0.0014° (< 0.05°)
+PASS  ESTIMATE root bending stress across layers at 5 g: 0.041 MPa (PETG interlayer ~20 MPa, ÷4 margin)
+PASS  ESTIMATE pad screw tension at 5 g: 4.0 N per screw (M3 self-tap 5.5 mm in PETG ~400 N pull-out, ÷4 margin)
+INFO  lever pad face -> camera centre 51.1 mm; load 0.79 N at 1 g
+PASS  ESTIMATE twist about the reach axis, 5 g lateral: 0.0097° (< 0.05°; J = min(compact, thin-strip) per section)
+INFO  load path: D405 -> 2 x M3x8 rear threads -> 5 mm plate -> rails + rear ribs -> flange -> key (shear, vertical stop) + 2 x M3x10 (tension) -> pad -> fixed carrier. The removable gear-side face carries no camera load; the camera plate is removable without touching the base.
+
+82 PASS, 0 FAIL

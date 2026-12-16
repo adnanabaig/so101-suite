@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
@@ -45,7 +46,11 @@ def test_token_unset_has_no_effect_on_production_requests(client):
 
 
 def test_identity_route_disables_fastapi_response_model_construction():
-    route = next(route for route in create_app().routes if route.path == "/api/e2e/identity")
+    route = next(
+        route
+        for route in create_app().routes
+        if isinstance(route, APIRoute) and route.path == "/api/e2e/identity"
+    )
     assert route.response_model is None
 
 

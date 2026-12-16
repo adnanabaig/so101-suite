@@ -1,17 +1,19 @@
 # Camera mounting and RGB-D qualification brief
 
-Plan dated 2026-10-27. The operator confirmed the RealSense D435i and deferred
-3D printing and spare-camera design. Current work uses available cameras and
-existing rigid supports. The CAD requirements below are retained for later;
-no print-ready fit or physical compatibility is claimed.
+Updated 2026-11-25. The operator selected a D435i main ego/workspace view and
+a D405 on the follower, with a gripper upgrade included in the mechanical
+design. Follow the [current engineering work plan](../plans/2026-11-25-follower-vision-gripper.md)
+and its [CAD review package](../../hardware/follower-vision-gripper-v1/README.md).
+The general requirements below remain applicable; physical fit and print
+release are not yet qualified.
 
 ## Camera roles
 
 | Camera | Initial role | Mounting choice |
 | --- | --- | --- |
-| RealSense | Fixed workspace RGB-D perception and geometric measurements | Rigid table/base-frame mount, outside the swept arm volume |
-| OBSBOT | Operator overview, recorded experiments, independent visual checks | Fixed viewpoint; lock gimbal/tracking for calibrated sessions |
-| Spare camera | Optional close-up of gripper/object contact | Trial a fixed oblique mount first; wrist mounting only after mass and cable review |
+| D435i | Main ego/workspace RGB-D perception and geometric measurements | Rigid table/base-frame mount, outside the swept arm volume |
+| OBSBOT | Operator overview and independent debug checks; excluded from training inputs | Fixed viewpoint; lock gimbal/tracking for calibrated sessions |
+| D405 | Follower gripper/object contact view | Rigid tool mount after mass, clearance and cable review |
 | Existing icSpring feeds | Additional views if measured quality is sufficient | Retain only useful roles; verify actual rate and exposure |
 
 A stationary depth camera gives a stable camera-to-base transform and avoids
@@ -60,9 +62,10 @@ orientation so replacement is repeatable.
 
 1. Fit with the arm unpowered and supported. Inspect cable slack and clearance
    through the intended manual travel without forcing joints or cables.
-2. Confirm the RealSense's negotiated USB link and supported RGB/depth modes;
-   choose a compatible SDK for that model. No RealSense was on the USB inventory
-   during the initial investigation, and the suite's SDK was not installed.
+2. Confirm each RealSense's negotiated USB link and supported RGB/depth modes;
+   choose a compatible SDK for that model. Both units now enumerate over USB 3;
+   a short D405 color/depth test works. This does not establish mounted task
+   visibility, concurrent depth recording or calibrated rig transforms.
 3. Measure delivered fps, exposure, blur, depth validity and frame age with all
    chosen cameras and external recording running together. Target 30 fps on
    selected training RGB streams; document any lower observed rate honestly.

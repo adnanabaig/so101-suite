@@ -120,7 +120,7 @@ function DialogSurface({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`w-full ${size === "workspace" ? "max-h-[calc(100dvh-7rem)] max-w-[1600px] overflow-y-auto" : size === "wide" ? "max-w-2xl" : "max-w-lg"} rounded-2xl border bg-slate-900 p-5 text-slate-100 shadow-2xl focus:outline-hidden ${TONE_BORDER[tone]}`}
+        className={`w-full ${size === "workspace" ? "max-h-[calc(100dvh-7rem)] max-w-[1600px] overflow-y-auto" : size === "wide" ? "max-w-2xl" : "max-w-lg"} rounded-xl border bg-slate-900 p-5 text-slate-100 shadow-2xl focus:outline-hidden ${TONE_BORDER[tone]}`}
       >
         <div className="flex items-start gap-3">
           {tone !== "neutral" && (

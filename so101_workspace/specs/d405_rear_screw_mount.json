@@ -1,0 +1,21 @@
+{
+  "part_name": "d405_rear_screw_mount",
+  "material": "Kingroon PETG",
+  "description": "A simple angled stock-wrist mount with a square seating plate that uses the D405 camera's rear threads.",
+  "reference": "RealSense D400 Series product family datasheet, figure 10-13",
+  "fasteners": {
+    "wrist_mount": "Reuse the two original M3 fasteners and locators.",
+    "camera_mount": "Two M3 x 0.5 rear threads on 20 mm centers, with at most 4 mm screw insertion into the camera."
+  },
+  "constraints": {
+    "min_wall_mm": 2.4,
+    "camera_pitch_deg": 41,
+    "camera_yaw_deg": -20,
+    "max_overhang_deg": 45,
+    "fit_checks": [
+      "Check both screw axes against the vendor camera solid.",
+      "Verify the screw stack with the plate fully seated.",
+      "Preserve wrist screw and driver access, the camera frame and actual cable clearance."
+    ]
+  }
+}

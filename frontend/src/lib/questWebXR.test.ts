@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { deferred } from "../test/harness";
 import {
   QuestWebXRSession,
+  sampleQuestControllers,
   WEBXR_HAND_JOINTS,
   type QuestXRHandFrame,
   type QuestXRSessionStatus,
@@ -316,6 +317,35 @@ describe("QuestWebXRSession start lifecycle (B21)", () => {
 });
 
 describe("QuestWebXRSession tracking state (B21)", () => {
+  test("reports controller pose quality and clears removed controllers immediately", async () => {
+    const gripSpace = {};
+    const source = {
+      handedness: "right",
+      targetRayMode: "tracked-pointer",
+      gripSpace,
+      gamepad: { buttons: [{ value: 0.4 }], axes: [0.2, -0.1] },
+    } as unknown as XRInputSource;
+    const pose = { transform: { position: { x: 1, y: 2, z: 3 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } };
+    const mockFrame = (value: unknown) => ({ session: env.session, getPose: () => value }) as unknown as XRFrame;
+    env.session.inputSources = [source, new FakeHand("left").source];
+    const reference = env.session.referenceSpace as unknown as XRReferenceSpace;
+    expect(sampleQuestControllers(mockFrame(pose), reference)).toMatchObject([
+      { handedness: "right", tracking: "tracked", position: { x: 1, y: 2, z: 3 }, buttons: [0.4] },
+    ]);
+    expect(sampleQuestControllers(mockFrame({ ...pose, emulatedPosition: true }), reference)[0].tracking).toBe("inferred");
+    expect(sampleQuestControllers(mockFrame(null), reference)[0]).toMatchObject({ tracking: "unavailable", position: null });
+
+    const samples = vi.fn();
+    const xr = new QuestWebXRSession(env.canvas, { onStatus: vi.fn(), onHands: vi.fn(), onControllers: samples });
+    env.session.inputSources = [{ ...source, gripSpace: undefined }];
+    await xr.start();
+    env.session.step(100);
+    expect(samples).toHaveBeenLastCalledWith([expect.objectContaining({ tracking: "unavailable" })]);
+    env.session.changeInputSources([...env.session.inputSources]);
+    expect(samples).toHaveBeenLastCalledWith([]);
+    await xr.stop();
+  });
+
   test("a reference-space reset clears the calibration and the last hand frame", async () => {
     const xr = await activeController(new FakeHand("right"));
     frame();

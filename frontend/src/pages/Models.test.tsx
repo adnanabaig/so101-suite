@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { EvalState, ModelSummary } from "../api";
+import type { EvalState, ModelSummary, RolloutStatus } from "../api";
 import { SafetyProvider } from "../components/safety/SafetyProvider";
 import { TelemetryProvider } from "../hooks/useTelemetry";
 import {
@@ -46,14 +46,17 @@ const IDLE: EvalState = {
 
 let backend: FakeBackend;
 let evalState: EvalState;
+let rollout: RolloutStatus;
 
 beforeEach(() => {
   fakeShellTimers();
   installFakeWebSocket();
   backend = installFakeBackend();
   evalState = IDLE;
+  rollout = { active: false, phase: "idle", runner: null, gpu_available: false, model_path: null, error: "", last: null };
   backend.route("GET", "/api/models", () => jsonResponse([SMOL, ACT]));
   backend.route("GET", "/api/eval/state", () => jsonResponse(evalState));
+  backend.route("GET", "/api/models/rollout/status", () => jsonResponse(rollout));
   backend.route("POST", "/api/models/rollout/start", () => jsonResponse({ ok: true, detail: "started" }));
   backend.route("POST", "/api/models/rollout/stop", () => jsonResponse({ ok: true, detail: "stopped" }));
   backend.route("POST", "/api/eval/stop", () => jsonResponse({ ok: true, detail: "stopped" }));
@@ -96,6 +99,21 @@ describe("isActiveModel (C7)", () => {
 });
 
 describe("Models rollout", () => {
+  test("CUDA loading can be stopped while the robot still reports idle", async () => {
+    rollout = { ...rollout, active: true, runner: "gpu", gpu_available: true, phase: "loading_model", model_path: SMOL.path };
+    await renderModels();
+    expect(screen.getByText("Loading CUDA model…")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Start rollout of act-reach" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Stop rollout" }));
+    await advance(10);
+    expect(backend.callsTo("/api/models/rollout/stop")).toHaveLength(1);
+  });
+
+  test("a finalized GPU recording links to its SoBrain episode", async () => {
+    rollout = { ...rollout, runner: "gpu", last: { stop_reason: "completed", effective_hz: 24, episode_id: "1234" } };
+    await renderModels();
+    expect(screen.getByRole("link", { name: "Open recording in SoBrain" })).toHaveAttribute("href", "/learn?section=episodes&episode=1234");
+  });
   test("the start dialog is prefilled from the checkpoint and sends the overrides", async () => {
     await renderModels();
     fireEvent.click(screen.getByRole("button", { name: "Start rollout of smol" }));

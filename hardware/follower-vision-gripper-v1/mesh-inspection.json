@@ -1,0 +1,481 @@
+{
+  "method": "exact shared-vertex edge incidence; binary STL; no mesh repair",
+  "meshes": [
+    {
+      "path": "upstream/parallel-gripper/models/Follower gripper (165x165 bed size).STL",
+      "sha256": "3592e09ea49c05a9f6b86ceb6796cb2d98f3d175c513ceac58976070511469ba",
+      "triangles": 10682,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          190.8249969482422,
+          -76.5,
+          -5.364417461350968e-07
+        ],
+        [
+          344.9604187011719,
+          77.5,
+          52.0
+        ]
+      ],
+      "extents_source_units": [
+        154.1354217529297,
+        154.0,
+        52.000000536441746
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 85527.27229922578,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/Gripper test plate star holes 6.0-6.3.STL",
+      "sha256": "cca7ac4bbf788fdf070b12dc0767f0cab1d5792ddd6c62399bcff5e7c3133625",
+      "triangles": 4084,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          100.0,
+          20.0,
+          16.200000762939453
+        ]
+      ],
+      "extents_source_units": [
+        100.0,
+        20.0,
+        16.200000762939453
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 28667.877059879636,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.074 Camera holder.STL",
+      "sha256": "82d9d5590e3cc336e8cd0393f5f41cb55ddb6080508856b291a8c6fc2c060e51",
+      "triangles": 2902,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          39.56217575073242,
+          96.45318603515625,
+          52.0
+        ]
+      ],
+      "extents_source_units": [
+        39.56217575073242,
+        96.45318603515625,
+        52.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 16821.679067563637,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.080 Holder.STL",
+      "sha256": "5355b9fbb607d9f4d303cea4a43b52d2d8723a2300cd47207c634764efda0757",
+      "triangles": 1650,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          17.0,
+          48.0,
+          37.0
+        ]
+      ],
+      "extents_source_units": [
+        17.0,
+        48.0,
+        37.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 6754.9707218711055,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.090 Camera spacer.STL",
+      "sha256": "0095d7a841ccf366a3970752ef297cb10cb1398d6a88bcafb3feca62287d3a3c",
+      "triangles": 824,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          38.0,
+          38.0,
+          2.0
+        ]
+      ],
+      "extents_source_units": [
+        38.0,
+        38.0,
+        2.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 192,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 719.9198186070603,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.110 D405 holder.STL",
+      "sha256": "2adbda6d87aebbe64fb6f773b1509fe8b5602ff45eabc854d0522eb952373a31",
+      "triangles": 5360,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          28.397113800048828,
+          106.45319366455078,
+          53.0
+        ]
+      ],
+      "extents_source_units": [
+        28.397113800048828,
+        106.45319366455078,
+        53.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 20910.910444396603,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.010 Main frame.STL",
+      "sha256": "fdd2b1273c9e8d03627316e1f35972cf97eeb77d30e280a0231e9c49d8c15e0e",
+      "triangles": 1804,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          128.0,
+          59.5,
+          24.000001907348633
+        ]
+      ],
+      "extents_source_units": [
+        128.0,
+        59.5,
+        24.000001907348633
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 30500.04800710578,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.020 Clamp.STL",
+      "sha256": "4470542147827f9cc839b10ef6e54bf5c7f64f08a654d7d751660daf2600de8e",
+      "triangles": 754,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          2.421438694000244e-05,
+          0.0,
+          0.0007501803338527679
+        ],
+        [
+          46.000022888183594,
+          80.0,
+          16.000749588012695
+        ]
+      ],
+      "extents_source_units": [
+        45.999998673796654,
+        80.0,
+        15.999999407678843
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 13250.839033746664,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.0) Clamp.STL",
+      "sha256": "cf8c21f2778762ad898f5829445c9387853394b6b6b3ebbce7e58934fc73b1dc",
+      "triangles": 1468,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          2.421438694000244e-05,
+          0.0,
+          0.0007501803338527679
+        ],
+        [
+          46.000022888183594,
+          80.0,
+          16.000749588012695
+        ]
+      ],
+      "extents_source_units": [
+        45.999998673796654,
+        80.0,
+        15.999999407678843
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 13779.423769547699,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.1) Clamp.STL",
+      "sha256": "b8ff526d697e79050d6ada2eac31a87f08da7a35000402e9235bee29617e6858",
+      "triangles": 1468,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          2.421438694000244e-05,
+          0.0,
+          0.0007501803338527679
+        ],
+        [
+          46.000022888183594,
+          80.0,
+          16.000749588012695
+        ]
+      ],
+      "extents_source_units": [
+        45.999998673796654,
+        80.0,
+        15.999999407678843
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 13765.227965817963,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.2) Clamp.STL",
+      "sha256": "e336266709ad47cad1c9dcfef7dce0ab3a0c3d560b1fe97d027a887f75432ed5",
+      "triangles": 1468,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          2.421438694000244e-05,
+          0.0,
+          0.0007501803338527679
+        ],
+        [
+          46.000022888183594,
+          80.0,
+          16.000749588012695
+        ]
+      ],
+      "extents_source_units": [
+        45.999998673796654,
+        80.0,
+        15.999999407678843
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 13750.534348434012,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.3) Clamp.STL",
+      "sha256": "cf45578a3211161365e6cad2415ab54529fe265e173c086a1fc1f7131d0e8620",
+      "triangles": 1468,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          2.421438694000244e-05,
+          0.0,
+          0.0007501803338527679
+        ],
+        [
+          46.000022888183594,
+          80.0,
+          16.000749588012695
+        ]
+      ],
+      "extents_source_units": [
+        45.999998673796654,
+        80.0,
+        15.999999407678843
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 13735.342856591049,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.030 Gear rack.STL",
+      "sha256": "7d5fc2d18776725ececa88add05a28aa04c6153d3bf7ad0c52dbdee4690135b2",
+      "triangles": 440,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          4.5,
+          9.350000381469727,
+          61.0
+        ]
+      ],
+      "extents_source_units": [
+        4.5,
+        9.350000381469727,
+        61.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 1470.3282429157136,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.031 Gear rack.STL",
+      "sha256": "48a987bc9f216cf795ec8e056fc9a67eae5e14d1fad468dbf29848cbc04e003b",
+      "triangles": 470,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          4.5,
+          9.350000381469727,
+          61.0
+        ]
+      ],
+      "extents_source_units": [
+        4.5,
+        9.350000381469727,
+        61.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 1480.5552388363958,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.040 Gear.STL",
+      "sha256": "9f88db5828c1e26b7b15e3c0a4cfcea42805f0652b48beecca2ac57d037d8094",
+      "triangles": 1114,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.034154392778873444,
+          0.0
+        ],
+        [
+          8.001168251037598,
+          19.965845108032227,
+          20.0
+        ]
+      ],
+      "extents_source_units": [
+        8.001168251037598,
+        19.931690715253353,
+        20.0
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 1288.3241032127432,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.100 Nail.STL",
+      "sha256": "63e6615466ffc75e26843fd6de4895b8653f4afca017fe19f61ceeabf0dc8d96",
+      "triangles": 52,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          0.0,
+          0.0,
+          -8.782037597132586e-15
+        ],
+        [
+          4.200000286102295,
+          5.0,
+          9.0
+        ]
+      ],
+      "extents_source_units": [
+        4.200000286102295,
+        5.0,
+        9.000000000000009
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 12,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 128.15268059835367,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    },
+    {
+      "path": "upstream/stock-wrist-d405/Optional/Wrist_Cam_Mount_RealSense_D405/Wrist_Roll_D405_Holder.stl",
+      "sha256": "ab8a3c5cf151bf812a161a89fd79119f0152f4665421cf6bf4647346cd19917e",
+      "triangles": 14468,
+      "finite_coordinates": true,
+      "bounds_source_units": [
+        [
+          -35.20000076293945,
+          -24.0,
+          -8.013985633850098
+        ],
+        [
+          30.0,
+          85.93524169921875,
+          105.375
+        ]
+      ],
+      "extents_source_units": [
+        65.20000076293945,
+        109.93524169921875,
+        113.3889856338501
+      ],
+      "source_units_interpretation": "millimetres from upstream mechanical conventions; STL has no embedded units",
+      "edges_with_incidence_not_two": 0,
+      "degenerate_triangles": 0,
+      "absolute_signed_mesh_volume_source_units_cubed": 65016.62854697634,
+      "limitation": "Edge incidence and finite-coordinate checks do not establish no self-intersections, fit, strength, printability or assembly compatibility."
+    }
+  ]
+}

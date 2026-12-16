@@ -50,6 +50,16 @@ def log_episodes(state_dir, *, episode_id=None):
 
 
 def segment_metadata(state, requested, active_path):
+    from so101 import __version__
+    from so101.config import get_settings
+    from so101.services.mcap_sessions import task_camera_views
+
+    settings = get_settings()
+    build_marker = ROOT / "so101-installed-build.json"
+    software_build = (
+        json.loads(build_marker.read_text())["build"] if build_marker.exists() else None
+    )
+    task_views = task_camera_views(settings.camera_specs, settings.robot_model)
     sources = (
         "src/so101/teleop/controller.py",
         "src/so101/hardware/follower.py",
@@ -58,6 +68,7 @@ def segment_metadata(state, requested, active_path):
         "src/so101/config.py",
         "src/so101/services/robot_manager.py",
         "src/so101/services/control_trace.py",
+        "src/so101/services/mcap_sessions.py",
         "scripts/record_mcap.py",
         "scripts/arm_camera.py",
         "scripts/foxglove_viewer.py",
@@ -65,6 +76,10 @@ def segment_metadata(state, requested, active_path):
     )
     return {
         "schema_version": 1,
+        "robot_model": settings.robot_model or None,
+        "software_version": __version__,
+        "software_build": software_build,
+        "wrist_mount": "wo-015" if settings.robot_model == "02" else None,
         "episode_id": requested["id"] if requested["kind"] == "episode" else None,
         "activity_id": requested["id"],
         "activity_kind": requested["kind"],
@@ -83,7 +98,13 @@ def segment_metadata(state, requested, active_path):
         },
         "human_review": "pending",
         "camera_requirements": {
-            "expected_views": ["obsbot", "camera_1", "camera_2", "realsense"],
+            "expected_views": ["obsbot", "camera_1", "camera_2", "realsense", "d405"],
+            "task_views": task_views,
+            "observation_views": [
+                name
+                for name in ("obsbot", "camera_1", "camera_2")
+                if name not in task_views.values()
+            ],
             "target_fps": 30,
             "acceptance_minimum_fps": 27,
         },
@@ -219,6 +240,7 @@ def main():
     writer = None
     active_path = None
     threads = []
+    publisher_stop = threading.Event()
     started = time.monotonic()
     segment_started = 0.0
     after_id = 0
@@ -247,6 +269,11 @@ def main():
                 except Exception:
                     requested = None
                     requested_id = None
+            if requested_id is None and threads:
+                publisher_stop.set()
+                for thread in threads:
+                    thread.join(timeout=3)
+                threads.clear()
             if writer is not None and activity_id != requested_id:
                 try:
                     log_control_ticks(state, args.api_base)
@@ -302,13 +329,16 @@ def main():
                 log_episodes(storage.state_dir, episode_id=activity_id)
                 print(f"RECORDING {active_path}", flush=True)
             if not threads:
+                publisher_stop = threading.Event()
                 threads = [
                     threading.Thread(
-                        target=telemetry_publisher, args=(stop, state, args.api_base), daemon=True
+                        target=telemetry_publisher,
+                        args=(publisher_stop, state, args.api_base),
+                        daemon=True,
                     ),
                     threading.Thread(
                         target=viewer.simulation_publisher,
-                        args=(stop, "encoders", args.api_base),
+                        args=(publisher_stop, "encoders", args.api_base),
                         daemon=True,
                     ),
                 ]
@@ -317,18 +347,29 @@ def main():
                     ("camera_1", 8768),
                     ("camera_2", 8769),
                     ("realsense", 8770),
+                    ("d405", 8771),
                 ):
                     threads.append(
                         threading.Thread(
                             target=camera_publisher,
-                            args=(name, f"http://127.0.0.1:{port}", stop),
+                            args=(name, f"http://127.0.0.1:{port}", publisher_stop),
+                            kwargs={"native_stream": name in viewer.NATIVE_RECORDING_CAMERAS},
+                            daemon=True,
+                        )
+                    )
+                # Depth publishers idle unless the relay serves depth (SO101_RELAY_DEPTH).
+                for name, port in viewer.DEPTH_RECORDING_CAMERAS:
+                    threads.append(
+                        threading.Thread(
+                            target=viewer.depth_camera_publisher,
+                            args=(name, f"http://127.0.0.1:{port}", publisher_stop),
                             daemon=True,
                         )
                     )
                 threads.append(
                     threading.Thread(
                         target=camera_publisher,
-                        args=("obsbot_cv", args.api_base + "/api/mcap/vision", stop),
+                        args=("obsbot_cv", args.api_base + "/api/mcap/vision", publisher_stop),
                         daemon=True,
                     )
                 )
@@ -381,6 +422,7 @@ def main():
         raise
     finally:
         stop.set()
+        publisher_stop.set()
         for thread in threads:
             thread.join(timeout=4)
         if writer is not None:

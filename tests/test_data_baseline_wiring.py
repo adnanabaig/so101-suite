@@ -309,6 +309,7 @@ def test_preflight_refuses_a_privileged_baseline_off_the_simulator(backend, monk
 def test_preflight_refuses_privileged_environment_state_for_another_sim_task(monkeypatch):
     _toy()
     checkpoint, _text = _train("toy/reach", "bc_priv")
+    monkeypatch.delenv("SO101_MOCK")
     monkeypatch.setenv("SO101_BACKEND", "sim")
     monkeypatch.setenv("SO101_SIM_TASK", "pick_lift")
     get_settings.cache_clear()

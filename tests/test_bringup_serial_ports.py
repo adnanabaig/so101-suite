@@ -68,7 +68,9 @@ def test_list_serial_ports_reports_failures_instead_of_raising(
     )
     assert "could not be listed" in failed.describe()
 
-    monkeypatch.setitem(sys.modules, "serial", None)  # import serial -> ImportError
+    # Other tests may have already imported the exact parent of list_ports.
+    monkeypatch.setitem(sys.modules, "serial", None)
+    monkeypatch.setitem(sys.modules, "serial.tools", None)
     missing = sp.list_serial_ports()
     assert missing.error is not None and missing.error.startswith("pyserial is not installed")
 

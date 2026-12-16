@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -33,7 +33,7 @@ from .. import JOINT_NAMES
 from ..atomic_io import atomic_write_json
 from ..bringup import ownership as bus_ownership
 from ..bringup.buses import BusDiagnosticOpenError
-from ..config import COLLAPSE_TIMEOUT_MARGIN_S, COLLAPSE_TIMEOUT_MAX_S, get_settings
+from ..config import COLLAPSE_TIMEOUT_MAX_S, collapse_timeout_bound, get_settings
 from ..data.inspection import SIM_OUTCOME_SOURCE as _SIM_OUTCOME_SOURCE
 from ..data.inspection import (
     LabelNotStoredError,
@@ -102,6 +102,11 @@ class Mode(str, Enum):
 
 class ControlError(RuntimeError):
     """Base class for an external control request rejection."""
+
+
+# Largest per-joint distance from the rest pose that still counts as "at rest"
+# for an arm that starts idle with its motors off (torque-off sag included).
+HOME_REST_TOLERANCE_DEG = 10.0
 
 
 class ControlConflict(ControlError):
@@ -677,6 +682,11 @@ class RobotManager:
         # Halt and Collapse (design doc §5). E-stop and fault keep their own
         # state; these describe an energized hold or a running descent.
         self._stop_state: StopState = "none"
+        # True only after a Home (Collapse) finished at the rest pose with
+        # torque off confirmed and no fault, and nothing has moved the arm
+        # under power since. Status only: the operator UI gates Start Teleop
+        # on it. Starts False so every service start needs a Home.
+        self._home_ready = False
         self._halt: _Halt | None = None
         self._collapse: _Collapse | None = None
         # A Halt/Collapse request reserves its transition before any join or
@@ -2212,6 +2222,7 @@ class RobotManager:
             lost_at = self._iso(wall - (now - stale_at))
         return {
             "stop_state": self._stop_state,
+            "home_ready": self._home_ready and not self.guard.estopped,
             "halt": halt_view,
             "collapse": collapse_view,
             "supervision": {
@@ -2297,6 +2308,7 @@ class RobotManager:
                 # Design doc §5 "Visibility": every frame carries the stop state.
                 torque_state=torque_state,
                 stop_state=stops["stop_state"],
+                home_ready=stops["home_ready"],
                 halt=stops["halt"],
                 collapse=stops["collapse"],
                 # Servo health in brief (docs/bring-up.md "Servo health monitor").
@@ -3261,6 +3273,7 @@ class RobotManager:
                 return StopResult(kind, reason, torque_off=False, collapsing=True)
             self._halt = None
             self._stop_state = "collapsing"
+            self._home_ready = False
             self._collapse = run
         plan, cause, detail = self._plan_collapse(run, follower)
         if plan is None:
@@ -3353,8 +3366,8 @@ class RobotManager:
         target = {joint: float(rest.joints[joint]) for joint in arm}
         distance = max((abs(target[joint] - present[joint]) for joint in arm), default=0.0)
         duration = distance / self.settings.collapse_speed_deg_s
-        timeout = self.settings.collapse_timeout_seconds or min(
-            duration + COLLAPSE_TIMEOUT_MARGIN_S, COLLAPSE_TIMEOUT_MAX_S
+        timeout = self.settings.collapse_timeout_seconds or collapse_timeout_bound(
+            distance, self.settings.collapse_speed_deg_s
         )
         gripper_goal = (
             self._grip_goal(follower, float(present["gripper"])) if "gripper" in present else None
@@ -3401,7 +3414,9 @@ class RobotManager:
         accepted, so a goal the driver clipped is not made up in one jump
         either. Delays therefore make the descent longer, not faster. The
         bound (``run.deadline``) stays on the real clock: a descent delayed
-        past it ends in the timeout fallback, torque off with a fault.
+        past it ends in the timeout fallback, torque off with a fault, unless
+        the trajectory has finished and the arm already sits within the stall
+        tolerance (a steady sag near a limit): that is the normal end of a Home.
         """
 
         plan, follower = run.plan, self._follower
@@ -3427,12 +3442,20 @@ class RobotManager:
         trajectory_t = 0.0  # descent time along the plan; at most one period per tick
         last_tick = run.started
         last_goal = dict(plan.start)  # what the servos last accepted, per arm joint
+        fraction = 0.0
+        error = plan.distance
+        joint_error: dict[str, float] = {}
         pacer = _Pacer(period, clock=self._clock, sleep=self._sleep)
         while True:
             now = self._clock()
             if run.cancel.is_set() or self.guard.estopped:
                 return
             if now >= run.deadline:
+                if fraction >= 1.0 and error <= _COLLAPSE_STALL_ERROR_DEG:
+                    # Settled within the stall tolerance, only not still for a
+                    # whole window yet: arrived, not a fault.
+                    self._collapse_done(run, error, now - run.started, joint_error)
+                    return
                 self._collapse_fallback(
                     run,
                     "timeout",
@@ -3476,7 +3499,12 @@ class RobotManager:
             for joint in arm:
                 if joint in commanded:
                     last_goal[joint] = float(commanded[joint])
-            error = max((abs(measured[joint] - plan.target[joint]) for joint in arm), default=0.0)
+            joint_error = {
+                joint: abs(measured[joint] - plan.target[joint])
+                for joint in arm
+                if joint in measured
+            }
+            error = max(joint_error.values(), default=0.0)
             now = self._clock()
             if error < best - eps:
                 best, last_progress = error, now
@@ -3495,7 +3523,7 @@ class RobotManager:
             if fraction >= 1.0 and (
                 error <= _COLLAPSE_ARRIVED_DEG or (stalled and error <= _COLLAPSE_STALL_ERROR_DEG)
             ):
-                self._collapse_done(run, error, now - run.started)
+                self._collapse_done(run, error, now - run.started, joint_error)
                 return
             if stalled and error > _COLLAPSE_STALL_ERROR_DEG:
                 self._collapse_fallback(
@@ -3524,7 +3552,68 @@ class RobotManager:
                 self._collapse = None
                 self._stop_state = "none"
 
-    def _collapse_done(self, run: _Collapse, final_error: float, duration: float) -> None:
+    def confirm_home_at_rest(
+        self,
+        observation: dict[str, float] | None,
+        *,
+        tolerance_deg: float = HOME_REST_TOLERANCE_DEG,
+    ) -> dict[str, Any]:
+        """Mark Home complete for an idle arm already resting with motors off.
+
+        A Collapse with the motors off is a no-op, so an arm that starts the
+        session at rest could never become ``home_ready``. This accepts one
+        read-only encoder reading instead (taken by the caller through the
+        idle bus diagnostic) and compares the arm joints with the resolved
+        rest pose. It never powers or moves anything. ``observation`` None
+        means there is no physical arm (mock or sim backend).
+        """
+
+        with self._lock:
+            if self.guard.estopped or self.fault is not None:
+                raise ControlRejected("Clear the E-stop or fault before Home.")
+            if self.mode is not Mode.IDLE or self._armed or self._stop_state != "none":
+                raise ControlConflict("Home can be confirmed only while the robot is idle.")
+            if self._torque_state() != "off":
+                raise ControlConflict("The motors are on: press Home to lower the arm instead.")
+        deviations: dict[str, float] = {}
+        rest_source = "no physical arm"
+        if observation is not None:
+            follower = self._follower
+            limits = follower.guard.limits if follower is not None else None
+            rest = resolve_collapse_rest_pose(self.settings, limits=limits)
+            rest_source = rest.source
+            for joint in JOINT_NAMES:
+                if joint == "gripper":
+                    continue
+                value = observation.get(f"{joint}.pos", observation.get(joint))
+                if not isinstance(value, (int, float)) or not math.isfinite(value):
+                    raise ControlRejected(f"No encoder reading for {joint}; Home not confirmed.")
+                deviations[joint] = round(abs(float(value) - float(rest.joints[joint])), 2)
+            off = {joint: d for joint, d in deviations.items() if d > tolerance_deg}
+            if off:
+                listed = ", ".join(f"{joint} {d:.0f}°" for joint, d in sorted(off.items()))
+                raise ControlRejected(
+                    f"The arm is not at rest ({listed} away). With the motors off, support the "
+                    "arm and place it in the rest pose by hand, then press Home again."
+                )
+        with self._lock:
+            if self.mode is not Mode.IDLE or self._armed or self._stop_state != "none":
+                raise ControlConflict("The robot left idle during the Home check; try again.")
+            self._home_ready = not self.guard.estopped
+        self._event(
+            "safety.home.confirmed",
+            "Home confirmed: the arm is resting at the rest pose with the motors off",
+            detail={"rest_source": rest_source, "deviation_deg": deviations},
+        )
+        return {"home_ready": True, "rest_source": rest_source, "deviation_deg": deviations}
+
+    def _collapse_done(
+        self,
+        run: _Collapse,
+        final_error: float,
+        duration: float,
+        joint_error: Mapping[str, float] | None = None,
+    ) -> None:
         if not self._claim_collapse_end(run):
             return
         with self._lock:
@@ -3532,6 +3621,8 @@ class RobotManager:
         torque_off = self._cut_torque_pass(f"collapse done ({run.reason})", include_leader=True)
         if run.fault is not None:
             self._retain_global_safety_latch(f"runtime fault retained: {run.fault}")
+        with self._lock:
+            self._home_ready = bool(torque_off and run.fault is None)
         plan = run.plan
         self._event(
             "safety.collapse.done",
@@ -3546,6 +3637,9 @@ class RobotManager:
                 "reason": run.reason,
                 "duration_s": round(duration, 3),
                 "final_error_deg": round(final_error, 3),
+                "joint_error_deg": {
+                    joint: round(value, 3) for joint, value in (joint_error or {}).items()
+                },
                 "torque_off": torque_off,
                 "rest_source": plan.rest_source if plan is not None else None,
                 "fault": run.fault,
@@ -4588,6 +4682,7 @@ class RobotManager:
             if not authority_revoked:
                 self.guard.seed(measured)
                 self._armed = True
+                self._home_ready = False
                 self._safety_state = "armed"
                 # The deadman starts once torque is on, below (devex-B4).
                 self._last_command_monotonic = None
@@ -5512,6 +5607,7 @@ class RobotManager:
             if self._stop_state == "halted":
                 self._halt, self._stop_state = None, "none"
             self.mode = mode
+            self._home_ready = False
             self._operation_owner = operator_id
             self._active_model = active_model
 
@@ -6326,13 +6422,31 @@ def _recorded_environment_state_names(repo_id: str) -> list[str] | None:
 
     from ..data.dataset import dataset_root
 
-    try:  # an invalid repo id is the recorder's to refuse
-        meta = json.loads((dataset_root(repo_id) / "meta.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    def read_metadata(path: Path) -> dict[str, Any]:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    try:
+        root = dataset_root(repo_id)
+    except ValueError:  # an invalid repo id is the recorder's to refuse
         return None
-    if not isinstance(meta, dict) or not meta.get("episodes"):
+
+    lerobot = read_metadata(root / "meta" / "info.json")
+    if lerobot.get("total_episodes"):
+        features = lerobot.get("features")
+        if not isinstance(features, dict):
+            return []
+        state = features.get("observation.environment_state")
+        names = state.get("names") if isinstance(state, dict) else None
+        return [str(name) for name in names] if isinstance(names, list) else []
+
+    fallback = read_metadata(root / "meta.json")
+    if not fallback.get("episodes"):
         return None
-    return [str(name) for name in meta.get("environment_state_names") or []]
+    return [str(name) for name in fallback.get("environment_state_names") or []]
 
 
 _manager: RobotManager | None = None

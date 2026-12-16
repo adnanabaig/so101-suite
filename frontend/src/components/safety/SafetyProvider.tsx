@@ -276,20 +276,20 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     (origin: StopOrigin) => {
       if (collapseInFlight.current) return;
       collapseInFlight.current = true;
-      setNotice("Collapse requested. Lowering to rest.");
+      setNotice("Home requested. Lowering to rest.");
       void (async () => {
         try {
           await collapseRobot(
             origin === "banner" ? "operator chose Collapse now" : "operator pressed Collapse",
           );
           setAlerts((current) => without(current, "collapse-failed"));
-          setNotice("Collapsing. Lowering to rest, then motors off.");
+          setNotice("Returning Home. Lowering to rest, then motors off.");
         } catch (caught) {
           setAlerts((current) =>
             upsert(current, {
               id: "collapse-failed",
               severity: "warning",
-              title: "Collapse request failed",
+              title: "Home request failed",
               message: joinSentences(
                 errorMessage(caught),
                 "The arm was not lowered. Halt holds it in place; E-stop cuts motor power.",

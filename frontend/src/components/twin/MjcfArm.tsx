@@ -4,7 +4,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { Color, Vector3 } from "three";
 import { Html, Line } from "@react-three/drei";
 import { TWIN_JOINTS } from "./types";
-import { bodyQuaternion, quaternionWxyz, modelFrames, type ModelBody, type ModelGeom, type TwinModel } from "./model";
+import { bodyQuaternion, quaternionWxyz, modelFrames, withD405Mount, type ModelBody, type ModelGeom, type TwinModel } from "./model";
 import { PRESENCE_OPACITY, type TwinPresence } from "./kinematics";
 
 let modelRequest: Promise<TwinModel> | undefined;
@@ -34,7 +34,7 @@ function Body({ body, model, observation, presence }: { body: ModelBody; model: 
       <mesh><sphereGeometry args={[0.006, 12, 12]} /><meshBasicMaterial color="#22d3ee" depthTest={false} /></mesh>
       <Html center position={[0, 0, 0.012]} style={{ pointerEvents: "none" }}><span className="rounded bg-slate-950/90 px-1 text-[10px] font-bold text-cyan-300">{TWIN_JOINTS.indexOf(body.joint.name as typeof TWIN_JOINTS[number]) + 1}</span></Html>
     </>}
-    {body.geoms.filter((geom) => geom.kind === "mesh").map((geom, index) => <Visual key={index} geom={geom} model={model} presence={presence} />)}
+    {body.geoms.filter((geom) => geom.kind === "mesh").map((geom, index) => <Visual key={`${geom.mesh}-${index}`} geom={geom} model={model} presence={presence} />)}
     {model.bodies.filter((child) => child.parent === body.name).map((child) => <Body key={child.name} body={child} model={model} observation={observation} presence={presence} />)}
   </group>;
 }
@@ -47,9 +47,10 @@ function MotorLines({ model, observation, presence }: { model: TwinModel; observ
   return <Line points={points} color="#22d3ee" lineWidth={2} transparent opacity={PRESENCE_OPACITY[presence]} />;
 }
 
-export default function MjcfArm({ observation, presence }: { observation?: Readonly<Record<string, number>>; presence: TwinPresence }) {
+export default function MjcfArm({ observation, presence, d405Mount }: { observation?: Readonly<Record<string, number>>; presence: TwinPresence; d405Mount?: boolean }) {
   const invalidate = useThree((state) => state.invalidate);
-  const [model, setModel] = useState<TwinModel | null>(null);
+  const [stockModel, setModel] = useState<TwinModel | null>(null);
+  const model = useMemo(() => stockModel && d405Mount ? withD405Mount(stockModel) : stockModel, [stockModel, d405Mount]);
   const [error, setError] = useState<unknown>(null);
   const [history, setHistory] = useState({ observation, known: observation ?? {} });
   if (observation !== history.observation) {

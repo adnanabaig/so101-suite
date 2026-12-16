@@ -198,3 +198,106 @@ def test_independent_v4l2_gain_is_preserved_under_automatic_exposure(tmp_path):
     loaded = CameraProfile(replacement, tmp_path)
     assert replacement.values["gain"] == 80
     assert loaded.error is None
+
+
+def test_d405_controls_use_the_sensor_that_streams_color(monkeypatch, tmp_path):
+    """The D405 has no RGB Camera sensor; its color controls live on the Stereo Module."""
+    import sys
+    from types import SimpleNamespace
+
+    from so101.hardware.camera_controls import (
+        COLOR_SENSOR_EXPOSURE_UNIT,
+        STEREO_SENSOR_EXPOSURE_UNIT,
+        RealSenseControls,
+    )
+
+    rs = SimpleNamespace(
+        stream=SimpleNamespace(color="color", depth="depth", infrared="infrared"),
+        camera_info=SimpleNamespace(serial_number="serial"),
+        option=SimpleNamespace(
+            enable_auto_exposure="enable_auto_exposure",
+            exposure="exposure",
+            enable_auto_white_balance="enable_auto_white_balance",
+            white_balance="white_balance",
+            brightness="brightness",
+            contrast="contrast",
+            saturation="saturation",
+            gamma="gamma",
+            sharpness="sharpness",
+            gain="gain",
+            backlight_compensation="backlight_compensation",
+            power_line_frequency="power_line_frequency",
+            auto_exposure_priority="auto_exposure_priority",
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "pyrealsense2", rs)
+
+    class Sensor:
+        def __init__(self, streams, values):
+            self.streams = streams
+            self.values = values
+
+        def get_stream_profiles(self):
+            return [SimpleNamespace(stream_type=lambda s=s: s) for s in self.streams]
+
+        def supports(self, option):
+            return option in self.values
+
+        def get_option_range(self, option):
+            return SimpleNamespace(min=0, max=200000, step=1, default=0)
+
+        def get_option(self, option):
+            return self.values[option]
+
+        def is_option_read_only(self, option):
+            return False
+
+        def set_option(self, option, value):
+            self.values[option] = value
+
+    stereo = Sensor(
+        ["depth", "infrared", "color"],
+        {
+            "enable_auto_exposure": 1,
+            "exposure": 33000,
+            "gain": 16,
+            "white_balance": 4600,
+            "enable_auto_white_balance": 1,
+        },
+    )
+
+    class Device:
+        def __init__(self, sensors, color=None):
+            self.sensors, self.color = sensors, color
+
+        def first_color_sensor(self):
+            if self.color is None:
+                raise RuntimeError("Could not find requested sensor type!")
+            return self.color
+
+        def query_sensors(self):
+            return self.sensors
+
+        def get_info(self, _info):
+            return "123"
+
+    def capture(device):
+        active = SimpleNamespace(get_device=lambda: device)
+        return SimpleNamespace(pipeline=SimpleNamespace(get_active_profile=lambda: active))
+
+    d405 = RealSenseControls(capture(Device([stereo])))
+    assert d405.sensor is stereo and d405.exposure_unit == STEREO_SENSOR_EXPOSURE_UNIT
+    profile = CameraProfile(d405, tmp_path)
+    snapshot = profile.snapshot()
+    assert snapshot["profile_error"] is None
+    assert snapshot["exposure_unit"] == STEREO_SENSOR_EXPOSURE_UNIT
+    assert snapshot["controls"]["exposure_absolute"]["inactive"]
+    profile.apply({"exposure_auto": 0, "exposure_absolute": 8000})
+    assert stereo.values["exposure"] == 8000
+    assert CameraProfile(d405, tmp_path).error is None
+
+    rgb = Sensor(["color"], {"exposure": 156})
+    d435 = RealSenseControls(capture(Device([stereo, rgb], color=rgb)))
+    assert d435.sensor is rgb and d435.exposure_unit == COLOR_SENSOR_EXPOSURE_UNIT
+    with pytest.raises(RuntimeError, match="no sensor that streams color"):
+        RealSenseControls(capture(Device([Sensor(["depth"], {})])))

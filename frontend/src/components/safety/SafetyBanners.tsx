@@ -181,7 +181,7 @@ function HaltedBanner() {
             onClick={() => fireCollapse("banner")}
             className="h-10 rounded-lg border border-slate-500 bg-slate-800 px-3 text-xs font-semibold text-slate-100 hover:bg-slate-700"
           >
-            Collapse now
+            Home now
           </button>
         )}
       </div>
@@ -199,11 +199,11 @@ function CollapsingBanner() {
       className={`${BANNER} items-center border-slate-500 bg-slate-900/95 text-slate-100 shadow-black/40`}
     >
       <div className="min-w-0 flex-1">
-        <div className="font-bold">Collapsing — lowering to rest, then motors off</div>
+        <div className="font-bold">Returning Home · lowers to rest, then motors off</div>
         <div className="mt-2 flex items-center gap-3">
           <div
             role="progressbar"
-            aria-label="Collapse progress"
+            aria-label="Home progress"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent === null ? undefined : Math.round(percent)}

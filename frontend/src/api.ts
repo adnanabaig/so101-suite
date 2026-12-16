@@ -78,6 +78,11 @@ export interface StopFields {
 
 export interface RobotStatus extends StopFields {
   mode: string;
+  /**
+   * True only after a Home (Collapse) finished at rest with torque off
+   * confirmed and no fault. Absent on older servers, which is not a blocker.
+   */
+  home_ready?: boolean;
   fault?: string | null;
   follower_connected: boolean;
   leader_connected: boolean;
@@ -124,6 +129,7 @@ export interface Telemetry extends StopFields {
 
 export interface TeleopRequest {
   fps: number;
+  review_before_recording?: boolean;
 }
 
 export interface CalibrateRequest {
@@ -439,12 +445,32 @@ export interface RolloutRequest {
   fps?: number;
   /** Omitted: the server uses the training task. */
   task?: string;
+  runner?: "auto" | "gpu" | "cpu";
+  max_seconds?: number;
+  max_step_deg?: number;
+  n_action_steps?: number;
+  first_chunk_steps?: number;
+  temporal_ensemble_coeff?: number;
+}
+
+export interface RolloutStatus {
+  active: boolean;
+  phase: "loading_model" | "running" | "finalizing_mcap" | "idle" | "aborted";
+  runner: "cpu" | "gpu" | null;
+  gpu_available: boolean;
+  model_path: string | null;
+  error: string;
+  last: { stop_reason: string; effective_hz?: number; episode_id?: string } | null;
 }
 
 export interface StartEvalRequest {
   model_path: string;
   n_episodes: number;
   max_seconds: number;
+  runner?: "cpu" | "gpu";
+  n_action_steps?: number;
+  temporal_ensemble_coeff?: number;
+  max_step_deg?: number;
   /** C3: 1-240. Omitted uses the checkpoint's training rate, else 30. */
   fps?: number;
   /** Omitted or blank uses the checkpoint's training task. */
@@ -487,6 +513,8 @@ export interface EvalState {
   fps?: number | null;
   /** C3: why the session aborted or failed, or why its report was not saved. */
   error?: string;
+  runner?: "cpu" | "gpu";
+  gpu_available?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1327,6 +1355,13 @@ export const haltRobot = (reason?: string) =>
     5000,
   );
 /** C11 Collapse: lower to rest at a capped speed, then motors off. */
+/** Read-only Home check for an idle arm already resting with its motors off. */
+export const confirmHome = () =>
+  api.post<{ home_ready: boolean; rest_source: string; deviation_deg: Record<string, number> }>(
+    "/api/robot/home/confirm",
+    {},
+  );
+
 export const collapseRobot = (reason?: string) =>
   api.post<Ack>("/api/robot/collapse", {
     operator_id: getOperatorId(),
@@ -1365,9 +1400,34 @@ export interface McapEpisode {
   ended_at_ns?: number;
   status: "starting" | "recording" | "saved" | "interrupted";
   end_reason?: string;
+  review_decision?: "pending" | "accepted" | "declined";
+  review_reason?: string;
+  /**
+   * The automatic reviewer's label (POST /api/mcap/episodes/auto-review), kept
+   * beside the operator's decision and never over it. Absent until a reviewer
+   * runs, and on servers before build 0005.
+   */
+  auto_review?: McapAutoReview | null;
+}
+
+export interface McapAutoReview {
+  decision: "accepted" | "declined" | "needs_human";
+  reason?: string;
+  verifier?: string;
+  reviewed_at_ns?: number;
+}
+
+export interface McapEpisodeReview {
+  decision: "accepted" | "declined";
+  reason: string;
+  task_complete: boolean;
+  views_usable: boolean;
+  motion_usable: boolean;
 }
 
 export interface McapStatus {
+  robot_model?: string | null;
+  task_views?: { table: string; wrist: string };
   recorder: {
     recording: boolean;
     service_ready?: boolean;
@@ -1406,6 +1466,9 @@ export interface McapReviewItem {
 }
 export interface McapTimeline {
   episode: McapEpisode;
+  robot_model?: string | null;
+  software_build?: string | null;
+  wrist_mount?: string | null;
   duration_seconds: number;
   sample_count: number;
   samples_without_episode_identity: number;
@@ -1425,6 +1488,8 @@ export const getMcapSnapshot = (id: string, topic: string, seconds: number) => a
 export const startMcapPlayback = (id: string, seconds: number, speed: number) => api.post<{ playback_id: string; delay_seconds: number }>(`/api/mcap/reviews/${encodeURIComponent(id)}/playback`, { seconds, speed });
 export const startMcapEpisode = (task: string) =>
   api.post<McapEpisode>("/api/mcap/episodes/start", { task, operator_id: getOperatorId() });
+export const reviewMcapEpisode = (episodeId: string, review: McapEpisodeReview) =>
+  api.post<McapEpisode>("/api/mcap/episodes/review", { episode_id: episodeId, ...review });
 export const saveMcapEpisode = (episodeId: string, timeoutMs?: number) =>
   api.post<McapEpisode>("/api/mcap/episodes/save", {
     episode_id: episodeId,
@@ -1438,6 +1503,8 @@ export const getCalibrationStatus = (arm: string) =>
   api.get<CalibrationStatus>(`/api/calibration/status/${arm}`);
 export const readCalibrationPose = (arm: string) =>
   api.post<CalibrationPose>(`/api/calibration/pose/${arm}`, { confirm_supported_torque_off: true });
+export const monitorFollowerPose = () =>
+  api.post<CalibrationPose>("/api/calibration/pose/follower/monitor", {});
 export const getCachedCalibrationPose = (arm: string) =>
   api.get<CalibrationPose | null>(`/api/calibration/pose/${arm}`);
 export const getCalibrationHistory = () =>
@@ -1528,6 +1595,7 @@ export const cancelJob = (id: string) =>
 
 // Models
 export const getModels = () => api.get<ModelSummary[]>("/api/models");
+export const getRolloutStatus = () => api.get<RolloutStatus>("/api/models/rollout/status");
 export const startRollout = (req: RolloutRequest) =>
   api.post<Ack>("/api/models/rollout/start", {
     ...req,
@@ -1545,8 +1613,8 @@ export const startEval = (req: StartEvalRequest) =>
   api.post<Ack>("/api/eval/start", { ...req, operator_id: getOperatorId() }, EVAL_START_TIMEOUT_MS);
 export const getEvalState = () => api.get<EvalState>("/api/eval/state");
 /** C3: attributed; only the session operator with a live heartbeat may score. */
-export const scoreEval = (success: boolean) =>
-  api.post<EvalState>("/api/eval/score", { operator_id: getOperatorId(), success });
+export const scoreEval = (success: boolean, failureMode?: string) =>
+  api.post<EvalState>("/api/eval/score", { operator_id: getOperatorId(), success, failure_mode: failureMode });
 /** C3: 409 unless this tab is the session operator with a fresh heartbeat. */
 export const continueEval = () =>
   api.post<EvalState>("/api/eval/continue", { operator_id: getOperatorId() });
@@ -1584,15 +1652,12 @@ export const armAndSendControlCommand = (command: ControlCommandRequest) =>
 // Diagnostics and system audit trail
 export const getDiagnostics = () =>
   api.get<DiagnosticsResponse>("/api/diagnostics");
-export const getEvents = () =>
-  api.get<AuditEventsResponse>("/api/events");
+export const getEvents = (beforeId?: number) =>
+  api.get<AuditEventsResponse>(beforeId === undefined ? "/api/events" : `/api/events?before_id=${beforeId}`);
 
 /**
  * The server backend's last saved preflight report, from the CLI or the
- * server; a 404 with a detail when there is none. Read-only. Running
- * preflight is POST /api/preflight (it reads the motor buses and saves a
- * report; a GET is answered 405 and runs nothing), and it belongs to the
- * wave-2 wizard, not here.
+ * server. Returns 404 when there is no saved report.
  */
 export const getLatestPreflight = () =>
   api.get<PreflightReport>("/api/preflight/latest");
@@ -1608,8 +1673,18 @@ export interface OrchestratorService {
   journal: string[];
 }
 
+export interface ActiveRobotFault {
+  id: string;
+  code: string;
+  title: string;
+  message: string;
+  recovery: "recoverable" | "non_recoverable";
+  critical: boolean;
+  remediation: string;
+}
+
 export const getOrchestratorStatus = () =>
-  api.get<{ services: OrchestratorService[]; preflight: PreflightReport | null }>("/api/orchestrator/status");
+  api.get<{ services: OrchestratorService[]; preflight: PreflightReport | null; faults: ActiveRobotFault[]; teleop_ready: boolean }>("/api/orchestrator/status");
 
 // Simulation and tracking intent preview
 export const getSimulationScenarios = () =>
@@ -1705,3 +1780,38 @@ export interface MotorVisionStatus {
 export const getMotorVision = () => api.get<MotorVisionStatus>("/api/mcap/vision/status");
 export const startMotorVision = () => api.post<MotorVisionStatus>("/api/mcap/vision/start");
 export const stopMotorVision = () => api.post<MotorVisionStatus>("/api/mcap/vision/stop");
+
+// CV lab: live OpenCV pipelines over the camera relays (read only).
+export type CvKind = "color" | "depth";
+export interface CvSource {
+  id: string;
+  label: string;
+  live: boolean;
+  fps?: number | null;
+  width?: number | null;
+  height?: number | null;
+  depth_enabled?: boolean;
+  error?: string | null;
+}
+export interface CvPipeline { id: string; label: string; kinds: CvKind[] }
+export interface CvSourcesResponse {
+  sources: CvSource[];
+  kinds: CvKind[];
+  pipelines: CvPipeline[];
+  max_streams: number;
+  max_fps: number;
+}
+export interface CvStreamStats {
+  fps: number;
+  process_ms: number;
+  fetch_ms: number;
+  age_ms: number | null;
+  metrics: Record<string, unknown>;
+  error: string | null;
+  clients: number;
+}
+export const getCvSources = () => api.get<CvSourcesResponse>("/api/cv/sources");
+export const getCvStats = () => api.get<{ streams: Record<string, CvStreamStats> }>("/api/cv/stats");
+/** One processed frame; `n` makes each request distinct so the browser never reuses one. */
+export const cvFrameUrl = (source: string, kind: CvKind, pipeline: string, n: number) =>
+  `/api/cv/frame.jpg?${new URLSearchParams({ source, kind, pipeline, n: String(n) })}`;

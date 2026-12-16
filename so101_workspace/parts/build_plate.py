@@ -1,0 +1,1 @@
+../../hardware/follower-vision-gripper-v1/derived/stock-wrist-d405-rear-plate/build_plate.py

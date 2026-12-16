@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -128,7 +129,7 @@ def test_api_never_auto_reloads_and_api_dev_is_mock_only():
 
 
 @pytest.mark.parametrize(("mock", "exit_code"), [("0", 2), ("1", 0)])
-def test_dev_checks_for_mock_hardware_before_starting_anything(mock, exit_code):
+def test_dev_checks_for_mock_hardware_before_starting_anything(mock, exit_code, tmp_path):
     # MAKE=true stands in for the recursive make that starts the API and Vite.
     # make prints that command when it runs it, so the output shows whether
     # anything started before the guard refused.
@@ -136,9 +137,12 @@ def test_dev_checks_for_mock_hardware_before_starting_anything(mock, exit_code):
         filter(None, [str(REPO_ROOT / "src"), os.environ.get("PYTHONPATH")])
     )
     proc = _make(
+        "-f",
+        str(MAKEFILE),
         "dev",
         "MAKE=true",
         f"PY={sys.executable}",
+        cwd=tmp_path,
         env={"SO101_MOCK": mock, "PYTHONPATH": pythonpath},
     )
     assert proc.returncode == exit_code, proc.stdout + proc.stderr
@@ -182,15 +186,54 @@ def test_install_targets_only_ever_use_the_venv_interpreter(tmp_path):
 def test_coverage_target_measures_then_enforces_the_floors():
     out = _dry_run("coverage")
     assert "pytest --cov" in out
-    assert "--cov-report=json:coverage.json" in out
+    assert '--cov-report=json:"$so101_coverage_dir/coverage.json"' in out
     assert out.index("pytest --cov") < out.index("scripts/check_coverage.py coverage.json")
+
+
+@pytest.mark.parametrize(
+    ("pytest_status", "floor_status", "fresh_report", "passes"),
+    [(0, 0, True, True), (1, 0, True, False), (0, 1, True, False), (1, 0, False, False)],
+)
+def test_coverage_reports_both_checks_without_using_stale_results(
+    tmp_path, pytest_status, floor_status, fresh_report, passes
+):
+    stub = tmp_path / "fake_python.py"
+    stub.write_text(
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "if sys.argv[1:3] == ['-m', 'pytest']:\n"
+        "    arg = next(a for a in sys.argv if a.startswith('--cov-report=json:'))\n"
+        "    if os.environ['FRESH_REPORT'] == '1':\n"
+        "        Path(arg.split(':', 1)[1]).write_text('fresh')\n"
+        "    sys.exit(int(os.environ['PYTEST_STATUS']))\n"
+        "print('floor report:', Path(sys.argv[-1]).read_text())\n"
+        "sys.exit(int(os.environ['FLOOR_STATUS']))\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "coverage.json").write_text("old", encoding="utf-8")
+    proc = _make(
+        "-f",
+        str(MAKEFILE),
+        "coverage",
+        f"PY={shlex.join([sys.executable, str(stub)])}",
+        cwd=tmp_path,
+        env={
+            "PYTEST_STATUS": str(pytest_status),
+            "FLOOR_STATUS": str(floor_status),
+            "FRESH_REPORT": str(int(fresh_report)),
+        },
+    )
+
+    assert (proc.returncode == 0) is passes, proc.stdout + proc.stderr
+    assert ("floor report: fresh" in proc.stdout) is fresh_report
+    assert "floor report: old" not in proc.stdout
+    assert not list(tmp_path.glob(".so101-coverage.*"))
 
 
 @pytest.mark.parametrize("target", ["test", "coverage"])
 def test_full_runs_enforce_the_skip_budget(target: str):
     out = _dry_run(target)
-    pytest_line = next(line for line in out.splitlines() if " -m pytest" in line)
-    assert pytest_line.endswith("--skip-budget tests/skip-budget.toml"), pytest_line
+    assert "--skip-budget tests/skip-budget.toml" in out
     assert (REPO_ROOT / "tests" / "skip-budget.toml").is_file()
 
 

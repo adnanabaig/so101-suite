@@ -190,12 +190,13 @@ def test_safety_b1_score_requires_the_session_operator(client: TestClient):
     _wait_state(client, _finished("done"))
 
 
-def test_safety_b1_score_and_continue_require_a_fresh_heartbeat(client: TestClient):
+def test_safety_b1_score_and_continue_require_a_fresh_heartbeat(
+    client: TestClient, manager_clock, supervise
+):
     manager = get_manager()
     _start(client, n_episodes=2)
     _wait_state(client, _phase("awaiting_score"))
-    manager.operator_timeout_ms = 50
-    time.sleep(0.1)
+    manager_clock.advance(manager.operator_timeout_ms / 1000 + 0.1)
     response = _score(client)
     assert response.status_code == 409
     assert "heartbeat" in response.json()["detail"]
@@ -203,12 +204,11 @@ def test_safety_b1_score_and_continue_require_a_fresh_heartbeat(client: TestClie
     assert _score(client).status_code == 200
 
     _wait_state(client, _phase("awaiting_reset"))
-    time.sleep(0.1)
+    manager_clock.advance(manager.operator_timeout_ms / 1000 + 0.1)
     response = _continue(client)
     assert response.status_code == 409
     assert "heartbeat" in response.json()["detail"]
     assert client.get("/api/eval/state").json()["phase"] == "awaiting_reset"
-    manager.operator_timeout_ms = 2_000
     manager.operator_heartbeat(OPERATOR)
     continued = _continue(client)
     assert continued.status_code == 200, continued.text
@@ -344,13 +344,21 @@ def test_safety_b1_continue_refuses_while_estopped_or_faulted():
     with pytest.raises(RuntimeError, match="E-stop engaged"):
         session.continue_next(OPERATOR)
     assert session.phase == "awaiting_reset"
-    assert not session._continue.is_set()
+    assert session._continue.is_set()
+    assert session._stop_reason == eval_router.ESTOP_ERROR
 
     manager.reset_estop(operator_id=OPERATOR)
+    with pytest.raises(RuntimeError, match="E-stop engaged"):
+        session.continue_next(OPERATOR)
+    session = eval_router._EvalSession()
+    session.active = True
+    session.phase = "awaiting_reset"
+    session.operator_id = OPERATOR
     manager._set_fault("encoder dropout", source="test")
     with pytest.raises(RuntimeError, match="encoder dropout"):
         session.continue_next(OPERATOR)
-    assert not session._continue.is_set()
+    assert session._continue.is_set()
+    assert "encoder dropout" in session._stop_reason
 
 
 # --- data-B7: shutdown keeps the scored trials ------------------------------------
@@ -914,7 +922,9 @@ def test_data_b14_report_name_is_millisecond_plus_uuid_and_write_is_atomic(
     assert re.fullmatch(r"eval_\d{13}_[0-9a-f]{12}\.json", path.name)
     assert [target for _, target in replaced] == [path]
     assert replaced[0][0].parent == path.parent and replaced[0][0] != path
-    leftovers = [p.name for p in path.parent.iterdir() if p.suffix not in {".json", ".jsonl"}]
+    leftovers = [
+        p.name for p in path.parent.iterdir() if p.is_file() and p.suffix not in {".json", ".jsonl"}
+    ]
     assert leftovers == []
 
 
@@ -933,7 +943,7 @@ def test_data_b14_failed_report_write_leaves_no_partial_file(
     assert _reports() == []
     outputs = get_settings().outputs_dir
     # The per-trial journal survives; no truncated or temporary report does.
-    assert [p.suffix for p in outputs.iterdir()] == [".jsonl"]
+    assert [p.suffix for p in outputs.iterdir() if p.is_file()] == [".jsonl"]
     journal = next(outputs.glob("eval_*.jsonl"))
     final = json.loads(journal.read_text(encoding="utf-8").splitlines()[-1])
     assert final["event"] == "finished"
@@ -1124,6 +1134,7 @@ def test_data_b13_trial_clock_starts_at_the_first_action(
                 json={
                     "model_path": str(path),
                     "max_seconds": 0.15,
+                    "n_episodes": 1,
                     "operator_id": OPERATOR,
                 },
             )
@@ -1354,3 +1365,155 @@ def test_eval_stop_without_a_session_leaves_other_modes_alone(client: TestClient
         assert manager.mode.value == "teleop"
     finally:
         manager.stop()
+
+
+@pytest.fixture
+def fake_gpu(client, monkeypatch):
+    from so101.eval.gpu_trial import GpuTrialOutcome
+
+    home = {"ready": True}
+    manager = get_manager()
+    status = manager.status
+    monkeypatch.setattr(manager, "status", lambda: status() | {"home_ready": home["ready"]})
+    path = Path(__file__)
+    monkeypatch.setattr(eval_router, "gpu_runner_paths", lambda: (path, path))
+
+    def load(*_args, **_kwargs):
+        pytest.fail("GPU evaluated in the server process")
+
+    monkeypatch.setattr(eval_router, "load_policy", load)
+    control = {"running": False, "completed": True, "reason": "completed", "starts": 0}
+
+    class Trial:
+        def __init__(self, *_args):
+            pass
+
+        def start(self):
+            control["starts"] += 1
+
+        def running(self):
+            return control["running"]
+
+        def over_time(self):
+            return False
+
+        def interrupt(self, reason, _grace):
+            control.update(running=False, completed=False, reason=reason)
+
+        def outcome(self):
+            return GpuTrialOutcome(
+                control["completed"], control["reason"], 0, 0.05, {"steps_sent": 2}, "trial.log"
+            )
+
+    monkeypatch.setattr(eval_router.get_session(), "gpu_trial_factory", Trial)
+    return client, home, control
+
+
+def test_gpu_trial_keeps_failure_mode_and_waits_for_home(fake_gpu):
+    client, home, control = fake_gpu
+    _start(client, runner="gpu", n_episodes=2)
+    assert _wait_state(client, _phase("awaiting_score", 1))["runner"] == "gpu"
+    reply = client.post(
+        "/api/eval/score",
+        json={
+            "operator_id": OPERATOR,
+            "success": False,
+            "failure_mode": "missed grasp",
+        },
+    )
+    assert reply.status_code == 200, reply.text
+    _wait_state(client, _phase("awaiting_reset"))
+    home["ready"] = False
+    assert _continue(client).status_code == 409
+    assert control["starts"] == 1
+    home["ready"] = True
+    assert _continue(client).status_code == 200
+    _wait_state(client, _phase("awaiting_score", 2))
+    assert _score(client).status_code == 200
+    result = _report(_wait_state(client, _finished("done")))
+    assert result["per_episode"][0]["failure_mode"] == "missed grasp"
+    assert result["per_episode"][0]["gpu"]["steps_sent"] == 2
+
+
+def test_gpu_child_failure_is_interrupted(fake_gpu):
+    client, _, control = fake_gpu
+    control.update(completed=False, reason="no CUDA")
+    _start(client, runner="gpu")
+    report = _report(_wait_state(client, _finished("aborted")))
+    assert "no CUDA" in report["per_episode"][0]["interrupted"]
+    assert report["per_episode"][0]["success"] is None
+
+
+def test_stop_gpu_signals_the_worker_without_stopping_unowned_rollout(fake_gpu, monkeypatch):
+    client, _, control = fake_gpu
+    control["running"] = True
+    _start(client, runner="gpu")
+    deadline = time.monotonic() + 3
+    while not control["starts"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert control["starts"] == 1
+    with monkeypatch.context() as patch:
+        patch.setattr(get_manager(), "stop", lambda: pytest.fail("unscoped manager.stop()"))
+        assert client.post("/api/eval/stop").status_code == 200
+    _wait_state(client, _finished("aborted"))
+    assert control["reason"] == "stopped by operator"
+
+
+def test_gpu_runner_request_is_refused_if_not_configured(client, monkeypatch):
+    monkeypatch.setattr(eval_router, "gpu_runner_paths", lambda: None)
+    request = {"model_path": str(_mock_checkpoint()), "operator_id": OPERATOR, "runner": "gpu"}
+    assert client.post("/api/eval/start", json=request).status_code == 422
+
+
+def test_gpu_trial_records_mcap_before_allowing_score(fake_gpu, monkeypatch, tmp_path):
+    from contextlib import contextmanager
+
+    client, _, control = fake_gpu
+    capture = {"phase": "idle"}
+    output = str(tmp_path / "eval.mcap")
+
+    @contextmanager
+    def request(_data_dir, kind, label):
+        assert kind == "diagnostic"
+        assert "trial 1" in label
+        capture["phase"] = "open"
+        try:
+            yield {"id": "test-gpu-capture"}
+        finally:
+            capture["phase"] = "closed"
+
+    def recorder(_data_dir):
+        if capture["phase"] == "open":
+            return {"activity_id": "test-gpu-capture", "recording": True}
+        if capture["phase"] == "closed":
+            return {"closed_activity_id": "test-gpu-capture", "last_completed_path": output}
+        return {"service_ready": True, "active": False}
+
+    monkeypatch.setattr(eval_router, "active_backend", lambda: "real")
+    monkeypatch.setattr(eval_router, "capture_activity", request)
+    monkeypatch.setattr(eval_router, "recorder_status", recorder)
+    _start(client, runner="gpu")
+    _wait_state(client, _phase("awaiting_score"))
+    assert capture["phase"] == "closed"
+    assert control["starts"] == 1
+    assert _score(client).status_code == 200
+    result = _report(_wait_state(client, _finished("done")))
+    assert result["per_episode"][0]["gpu"]["mcap"] == output
+
+
+def test_gpu_child_stops_when_operator_heartbeat_expires(fake_gpu, monkeypatch):
+    from so101.services.robot_manager import ControlRejected
+
+    client, _, control = fake_gpu
+    control["running"] = True
+    heartbeat = get_manager().require_operator_heartbeat
+
+    def require(operator):
+        if control["starts"]:
+            raise ControlRejected("owning heartbeat expired")
+        heartbeat(operator)
+
+    monkeypatch.setattr(get_manager(), "require_operator_heartbeat", require)
+    _start(client, runner="gpu")
+    report = _report(_wait_state(client, _finished("aborted")))
+    assert "owning heartbeat expired" in report["per_episode"][0]["interrupted"]

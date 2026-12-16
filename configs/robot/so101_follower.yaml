@@ -14,8 +14,8 @@ motors:
 # Position limits (deg) — also enforced in code by SafetyGuard.
 limits:
   shoulder_pan:  [-110, 110]
-  shoulder_lift: [-100, 100]
-  elbow_flex:    [-100, 100]
+  shoulder_lift: [-101, 100]
+  elbow_flex:    [-100, 99]
   wrist_flex:    [-100, 100]
   wrist_roll:    [-160, 160]
   gripper:       [0, 100]

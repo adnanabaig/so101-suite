@@ -14,8 +14,9 @@ const variants: Record<Variant, string> = {
     "bg-cyan-500 hover:bg-cyan-400 text-slate-950 border border-cyan-400/40",
   secondary:
     "bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700",
-  // White on red-600 is 4.8:1; hover darkens (red-700, 6.5:1) instead of lightening to 3.8:1.
-  danger: "bg-red-600 hover:bg-red-700 text-white border border-red-500/50",
+  // Locked danger hue (DESIGN.md): white on rose-600 is 4.70:1; hover darkens
+  // (rose-700, 6.29:1) instead of lightening below 4.5:1.
+  danger: "bg-rose-600 hover:bg-rose-700 text-white border border-rose-500/50",
   success:
     "bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400/40",
   ghost:

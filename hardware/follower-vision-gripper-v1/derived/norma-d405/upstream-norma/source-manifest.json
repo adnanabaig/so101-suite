@@ -1,0 +1,181 @@
+{
+  "repository": "norma-core/norma-core",
+  "subdir": "hardware/pgripper",
+  "commit": "6b494f77fac366a878ae71222458b196f8400dee",
+  "licence": "Apache-2.0 for hardware/pgripper (governed by hardware/pgripper/LICENSE, copied here as LICENSE); the norma-core repository root LICENSE is MIT (Copyright (c) 2026 NormaCore). The nearest LICENSE applies to these files; both notices are retained.",
+  "modified": false,
+  "files": [
+    {
+      "path": "Gripper_ElRobot.pdf",
+      "git_blob_sha1": "36113d69d382995b4046a080e5d12fb38a37db0e",
+      "sha256": "c1d6716face5176502b3dd128a315e696dc7fae2cc95992d6ed4087d45073bcf",
+      "bytes": 550902
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha1": "0df6ed4a7b0835792a114649f89e82783d5780c1",
+      "sha256": "7a15b0fcf4a917cce63fd43e6c6d4bd8e30aced18269e2c352a75f1b70870401",
+      "bytes": 3576
+    },
+    {
+      "path": "STEP/Gripper.stp",
+      "git_blob_sha1": "6785498fb5797131f16d3747a604f058fa9d9e68",
+      "sha256": "4c12c156b34d9027ab94c674f4932430fcbccd3caed15d9f5254cb0e79953955",
+      "bytes": 3458538
+    },
+    {
+      "path": "STEP/camera_mounts/CameraMount_regular.stp",
+      "git_blob_sha1": "d3954134b81f7fc72a018b907693841cc4852e54",
+      "sha256": "ac2fcec7787fa296964c56f1088df981515928695c7487e12e3e012a8eb0fa52",
+      "bytes": 115009
+    },
+    {
+      "path": "STEP/camera_mounts/CameraMount_square_27mm.stp",
+      "git_blob_sha1": "c8fceb36e6fa35620753e06352211f2672e6677b",
+      "sha256": "84fae965e50e4b57197aa67274bcb98e366d4aeea228501429234557318bca5b",
+      "bytes": 119650
+    },
+    {
+      "path": "STEP/camera_mounts/CameraMount_square_34mm.stp",
+      "git_blob_sha1": "30ffe2d9a705c64363d1149af44e76323cf35d08",
+      "sha256": "470fd4391becbda35ab20f0de9ddc89098c557ca5bf829f0d98e2b93fed7adb3",
+      "bytes": 165834
+    },
+    {
+      "path": "STEP/individual/Gripper_Base.stp",
+      "git_blob_sha1": "3da3c3641e12efa2d5d4106a41215796ef71bf0f",
+      "sha256": "b6573daea10a8c3cd1f140dbb03c08fabe7edd1fb8270f131720929649962390",
+      "bytes": 303376
+    },
+    {
+      "path": "STEP/individual/Gripper_Base_Shield.stp",
+      "git_blob_sha1": "2876f1bbf0edd65c14317a1fc7abc0ba8734f4a9",
+      "sha256": "ca3b103b8ee9f4f197c8e8a3a2bfa7c093559a5f1bbcdeef050c6faad8046eec",
+      "bytes": 122416
+    },
+    {
+      "path": "STEP/individual/Gripper_Gear.stp",
+      "git_blob_sha1": "ff553a25646dffc2954e13e7cbd473b2ef7ff555",
+      "sha256": "dd22a2ef3e5c031b5d92ad4b78c2d9aa58e1338c3b424e0ca6a3bf3203a19b99",
+      "bytes": 198132
+    },
+    {
+      "path": "STEP/individual/Gripper_Jaw.stp",
+      "git_blob_sha1": "faf98f6ac63b4d46d3e9fc593ae9994f0725fee2",
+      "sha256": "ff28ccb9987fbe7c3d0647d1b6f1c5e4c38ba5596b32fcbf13e3fdc657c32771",
+      "bytes": 395356
+    },
+    {
+      "path": "STEP/individual/Wiring_bracket.stp",
+      "git_blob_sha1": "73f79d0311b61e46825d855ab8b5a876a80db7bc",
+      "sha256": "6262a7e824a92265bbaa0a2059a470115bba8f03ff861eaef3a5a8ba314b28f0",
+      "bytes": 69441
+    },
+    {
+      "path": "STL/camera_mounts/CameraMount_regular.stl",
+      "git_blob_sha1": "5bda39efaaae7bfa2d2af1887ad1e0236eec0c61",
+      "sha256": "55b34f1f25cb0e1862861a4ca7f87a393aba1a915e16734ef1fb8aa6e8f2bdc9",
+      "bytes": 78084
+    },
+    {
+      "path": "STL/camera_mounts/CameraMount_square_27mm.stl",
+      "git_blob_sha1": "3d4ff6a05b186dbae90a3bef964d3b607f308f0d",
+      "sha256": "3191faa66b87c20fbdd3596b7691017083a82afd3348761623bab2aaa39e8f32",
+      "bytes": 126984
+    },
+    {
+      "path": "STL/camera_mounts/CameraMount_square_28mm.stl",
+      "git_blob_sha1": "a6eb19743e90c9d84c09bdea28f709601071b10c",
+      "sha256": "0501b83e505644b177b61ec3d708f1e383371626b1c2f1b730d136a062df6903",
+      "bytes": 930884
+    },
+    {
+      "path": "STL/camera_mounts/CameraMount_square_34mm.stl",
+      "git_blob_sha1": "c89a1c74e19c80a8715c86634778444bc92c874a",
+      "sha256": "eddb4f3afbb26cbaa90377b6c2912f572f4b270778694d91acb726fcf79061ad",
+      "bytes": 161784
+    },
+    {
+      "path": "STL/individual/Gripper Base Shield.stl",
+      "git_blob_sha1": "fe5ce13d549f81ff36f5fb09cb9b11ab72ccdadf",
+      "sha256": "364785792d6be82d0c24c29e18df54030747a277161bfcf6ac1363a0beb6838d",
+      "bytes": 70884
+    },
+    {
+      "path": "STL/individual/Gripper_Base.stl",
+      "git_blob_sha1": "42a88fb62e2ec2d8000129d38aa87d056e12afb9",
+      "sha256": "c2a0d14df2a2775862da931b032fe1f026e320e058227ee3f20c9c3c36450632",
+      "bytes": 219284
+    },
+    {
+      "path": "STL/individual/Gripper_Gear.stl",
+      "git_blob_sha1": "6a8e5ef7174e417eaabcef578235cc0aeacbd4f4",
+      "sha256": "966bb466a7437463666b60084257a6744d3cefe0973effc0db9ca54a907e25f2",
+      "bytes": 157884
+    },
+    {
+      "path": "STL/individual/Gripper_Jaw.stl",
+      "git_blob_sha1": "469146d5dd7257bac95f92e31bde098a92fb1cbf",
+      "sha256": "f3c7766cbcb61a8ff4ffb5d4588ded441c701e445f7cbc6487a2903d7a98ed46",
+      "bytes": 115784
+    },
+    {
+      "path": "STL/individual/Wiring_bracket.stl",
+      "git_blob_sha1": "3bac27348bf45fe069d664d1f929dfbe1d0ffa2b",
+      "sha256": "333dd417b6e66a3bb86723e0f4431b4ec806095384901ffa5088aec2316fd7b3",
+      "bytes": 21984
+    },
+    {
+      "path": "STL/print/ams.3mf",
+      "git_blob_sha1": "ca4a1cb7bf2e5d026a6cb7edba084719a9075204",
+      "sha256": "decc834f160c2668ab2fd27d72158bd74ae9d5b5b95f3e77803d1a6c5a08a7a0",
+      "bytes": 561958
+    },
+    {
+      "path": "STL/print/basic.3mf",
+      "git_blob_sha1": "4983a1a74ebf90d4852c2b211a10ff47a8005cd2",
+      "sha256": "e42b7849adf8607fd06e2f79a62975669bea835f0883bac78f7510eb474ef11c",
+      "bytes": 561428
+    },
+    {
+      "path": "STL/print/gripper_27mm_camera_mount.stl",
+      "git_blob_sha1": "b044d126774c58c01614448dc593e0aa7b33c335",
+      "sha256": "06307fe46c5bf8c57fef2f85434c5a0172aef28b6d9ee4cbb11852c7b325359e",
+      "bytes": 898884
+    },
+    {
+      "path": "STL/print/gripper_28mm_camera_mount.stl",
+      "git_blob_sha1": "5a129e57b49ab2a61f0a56e11bf0618e8794b97e",
+      "sha256": "ecd46b487a1e628b34ae69f4117d9468612e7afdd35cd36970ac9db207c3e4de",
+      "bytes": 1702784
+    },
+    {
+      "path": "STL/print/gripper_34mm_camera_mount.stl",
+      "git_blob_sha1": "f31ffaf8f399b3d2691f4bd6986a15d20d570fea",
+      "sha256": "098fc0c0a8038915f770a9808e81acb71d8195cb9426434d2994ffd3c3f85e5c",
+      "bytes": 933684
+    },
+    {
+      "path": "STL/print/gripper_generic_camera_mount.stl",
+      "git_blob_sha1": "f36ee71624f921d1c9befcd5c5dcd0487878cb00",
+      "sha256": "f9873b5e109041b738d4764ca1744fa9dcc756655bdea08c6ee9edaf54e186a8",
+      "bytes": 849984
+    },
+    {
+      "path": "STL/print/gripper_no_camera_mount.stl",
+      "git_blob_sha1": "5a6d46a19f880c9e942a5d3f1d9ac35cb4244650",
+      "sha256": "484e8dbc4bc93898cc453951056485a3a5fe9e93ba379c2bdf6ace4e599551d9",
+      "bytes": 771984
+    }
+  ],
+  "licence_files": {
+    "hardware/pgripper/LICENSE": "Apache License 2.0",
+    "LICENSE (repository root)": "MIT"
+  }
+}

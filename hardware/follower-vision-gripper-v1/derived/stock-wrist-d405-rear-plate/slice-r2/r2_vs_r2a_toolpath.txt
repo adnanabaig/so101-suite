@@ -1,0 +1,12 @@
+Bottom surface           R2   19746 R2a   19746  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Bridge                   R2   25545 R2a   25545  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Custom                   R2 3602 R2a 0 (one side only)
+Floating vertical shell  R2   15647 R2a   15562  max dev R2->R2a 0.099 mm, R2a->R2 0.082 mm, >0.05mm: 104/61
+Gap infill               R2   43474 R2a   43474  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Inner wall               R2  994674 R2a  994674  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Internal solid infill    R2  332131 R2a  332131  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Outer wall               R2  308287 R2a  308287  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Overhang wall            R2    1933 R2a    1933  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Sparse infill            R2  139295 R2a  139295  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Support                  R2   40252 R2a   40252  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0
+Top surface              R2   41033 R2a   41033  max dev R2->R2a 0.000 mm, R2a->R2 0.000 mm, >0.05mm: 0/0

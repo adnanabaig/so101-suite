@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AuditEvent, DiagnosticsResponse } from "../api";
+import ErrorLog from "../components/ErrorLog";
 import { SafetyProvider } from "../components/safety/SafetyProvider";
 import { TelemetryProvider } from "../hooks/useTelemetry";
 import {
@@ -139,10 +140,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderDiagnostics() {
+async function renderDiagnostics({ errorLog = false } = {}) {
   render(
     <TelemetryProvider>
       <SafetyProvider>
+        {errorLog && <ErrorLog />}
         <Diagnostics />
       </SafetyProvider>
     </TelemetryProvider>,
@@ -151,6 +153,16 @@ async function renderDiagnostics() {
   act(() => FakeWebSocket.broadcast(telemetryFrame(false)));
   await advance(10);
 }
+
+test("healthy orchestrator status leaves the error banner hidden", async () => {
+  backend.statusExtra = { backend: "real", mock: false, torque_state: "off", stop_state: "none" };
+  backend.route("GET", "/api/orchestrator/status", () => jsonResponse({
+    services: [], preflight: null, faults: [], teleop_ready: true,
+  }));
+  await renderDiagnostics({ errorLog: true });
+  expect(screen.queryByRole("button", { name: /Errors/ })).not.toBeInTheDocument();
+  expect(backend.callsTo("/api/preflight", "POST")).toHaveLength(0);
+});
 
 /** The server's 409 when its torque-off retry still cannot confirm the motors are off. */
 const RETRY_UNCONFIRMED_DETAIL =

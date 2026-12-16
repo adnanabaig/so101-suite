@@ -20,10 +20,8 @@ spec.loader.exec_module(start)
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     checkout = tmp_path / "checkout"
-    (checkout / "config/rigs").mkdir(parents=True)
-    shutil.copyfile(
-        REPO / "config/rigs/so101.env.example", checkout / "config/rigs/so101.env.example"
-    )
+    checkout.mkdir()
+    shutil.copyfile(REPO / ".env.example", checkout / ".env.example")
     (checkout / "frontend/dist").mkdir(parents=True)
     (checkout / "frontend/dist/index.html").write_text("UI")
     monkeypatch.setattr(start, "ROOT", checkout)

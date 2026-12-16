@@ -1,0 +1,232 @@
+{
+  "status": "engineering_review_only_not_released_for_installation",
+  "sources": {
+    "parallel-gripper": {
+      "repository": "roboninecom/SO-ARM100-101-Parallel-Gripper",
+      "commit": "42b4e72ffc3777820dc9d307787ade6a4e7b5bab"
+    },
+    "stock-wrist-d405": {
+      "repository": "TheRobotStudio/SO-ARM100",
+      "commit": "141aea7bcac2744d92998e30268c413202a56f96"
+    }
+  },
+  "files": [
+    {
+      "path": "upstream/parallel-gripper/DOCS-LICENSE.txt",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/DOCS-LICENSE.txt",
+      "git_blob_sha1": "da6ab6cc8f333d7e89a99812866df8f24374d47c",
+      "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "bytes": 18657
+    },
+    {
+      "path": "upstream/parallel-gripper/HARDWARE-LICENSE.txt",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/HARDWARE-LICENSE.txt",
+      "git_blob_sha1": "4fe041e077a8179e50d8d068fb5803cf1f80abba",
+      "sha256": "6e471d647db50527d0c75ee5f1a55a74012ab177c73282bef0bdc7f6562b7ded",
+      "bytes": 8852
+    },
+    {
+      "path": "upstream/parallel-gripper/LICENSING.md",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/LICENSING.md",
+      "git_blob_sha1": "435f643a33fc15abfb4b21d287c88a1f3e9b467f",
+      "sha256": "3b96c3a3ce438521e2fa45595e6a47ee3c508470b070fba17fcd531ef33bfef2",
+      "bytes": 5910
+    },
+    {
+      "path": "upstream/parallel-gripper/NOTICE",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/NOTICE",
+      "git_blob_sha1": "bec81ab669a931ece57cba6fba25c0a803ea6383",
+      "sha256": "cfeb6a263bedb0971392324ce019f39603d40fd3969f0674b38223a70d2ec1a2",
+      "bytes": 3637
+    },
+    {
+      "path": "upstream/parallel-gripper/README.md",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/README.md",
+      "git_blob_sha1": "c12a83dd62b6cec13143e553889afc9b7fae7d96",
+      "sha256": "deb17a0ed7ff5744753135ebbf4ae3188d49021f9430344ea9a8024a99e48475",
+      "bytes": 13978
+    },
+    {
+      "path": "upstream/parallel-gripper/SOFTWARE-LICENSE.txt",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/SOFTWARE-LICENSE.txt",
+      "git_blob_sha1": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    {
+      "path": "upstream/parallel-gripper/docs/assembly-guide.md",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/docs/assembly-guide.md",
+      "git_blob_sha1": "343c9b1e38e6fe399c5fb65e2160f32626c6883e",
+      "sha256": "4b088f45988caced1a66b23a5b65b44d817d54a3263345f570abf119f575e916",
+      "bytes": 5908
+    },
+    {
+      "path": "upstream/parallel-gripper/docs/bom.md",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/docs/bom.md",
+      "git_blob_sha1": "fa0b35b764bbb710395ff6207cd3a96b812b26b1",
+      "sha256": "37ff9474fb6c8b3630371315b02439b5e2ff9e54aa16928c1e1b0542c085a92e",
+      "bytes": 4580
+    },
+    {
+      "path": "upstream/parallel-gripper/docs/specifications.md",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/docs/specifications.md",
+      "git_blob_sha1": "1a5f5ca0215f991c5f07d3d8ac55072a122bf95b",
+      "sha256": "6a713db2d2d2688abe2fdf33ee77cea48acd0a774a976de6d40e9a74a01966cd",
+      "bytes": 4904
+    },
+    {
+      "path": "upstream/parallel-gripper/models/Follower gripper (165x165 bed size).STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/Follower%20gripper%20%28165x165%20bed%20size%29.STL",
+      "git_blob_sha1": "bc24a7713cf893b4dd2220e1eb4c76c831be88bb",
+      "sha256": "3592e09ea49c05a9f6b86ceb6796cb2d98f3d175c513ceac58976070511469ba",
+      "bytes": 534184
+    },
+    {
+      "path": "upstream/parallel-gripper/models/RB9.01.062.000 Gripper.STEP",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/RB9.01.062.000%20Gripper.STEP",
+      "git_blob_sha1": "1e08d0efc57d7f81aa475eec6c5ced28b810793e",
+      "sha256": "3d10caca74f4e82e8d0b26c0ef2254e12dc1495c027eba1eae207944521d2104",
+      "bytes": 5731780
+    },
+    {
+      "path": "upstream/parallel-gripper/models/README.md",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/README.md",
+      "git_blob_sha1": "01e1ccad9733dbc8450ec5c57d3228f298c3d7b9",
+      "sha256": "76c710c2c37ce65c84f77568e4f5d5041a52ac6da6d864cc7750c52064ee9ce5",
+      "bytes": 3100
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/Gripper test plate star holes 6.0-6.3.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/Gripper%20test%20plate%20star%20holes%206.0-6.3.STL",
+      "git_blob_sha1": "f118bc1aa2324980639f6e1c791541565381d1e0",
+      "sha256": "cca7ac4bbf788fdf070b12dc0767f0cab1d5792ddd6c62399bcff5e7c3133625",
+      "bytes": 204284
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.074 Camera holder.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.060.074%20Camera%20holder.STL",
+      "git_blob_sha1": "6b228dbef0fb180db6b6fe36a93d02be19bb0e2b",
+      "sha256": "82d9d5590e3cc336e8cd0393f5f41cb55ddb6080508856b291a8c6fc2c060e51",
+      "bytes": 145184
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.080 Holder.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.060.080%20Holder.STL",
+      "git_blob_sha1": "503c94aa159052e353a3835af85f4ce949338479",
+      "sha256": "5355b9fbb607d9f4d303cea4a43b52d2d8723a2300cd47207c634764efda0757",
+      "bytes": 82584
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.090 Camera spacer.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.060.090%20Camera%20spacer.STL",
+      "git_blob_sha1": "e548cb4d6869af78e72bca33d6b65d55455f1550",
+      "sha256": "0095d7a841ccf366a3970752ef297cb10cb1398d6a88bcafb3feca62287d3a3c",
+      "bytes": 41284
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.060.110 D405 holder.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.060.110%20D405%20holder.STL",
+      "git_blob_sha1": "a4e37919cc64e7ad30048534d86b4cf809d7b6bd",
+      "sha256": "2adbda6d87aebbe64fb6f773b1509fe8b5602ff45eabc854d0522eb952373a31",
+      "bytes": 268084
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.010 Main frame.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.010%20Main%20frame.STL",
+      "git_blob_sha1": "14f41ec2a39dd501732ce0a353de61dc7db49276",
+      "sha256": "fdd2b1273c9e8d03627316e1f35972cf97eeb77d30e280a0231e9c49d8c15e0e",
+      "bytes": 90284
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.020 Clamp.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.020%20Clamp.STL",
+      "git_blob_sha1": "c2fdc54721acd05c2afc53323b891f616f6d6a8e",
+      "sha256": "4470542147827f9cc839b10ef6e54bf5c7f64f08a654d7d751660daf2600de8e",
+      "bytes": 37784
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.0) Clamp.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.021%20%28D6.0%29%20Clamp.STL",
+      "git_blob_sha1": "f577c00beba691d0c3ca5f162397bb0ce9b3f553",
+      "sha256": "cf8c21f2778762ad898f5829445c9387853394b6b6b3ebbce7e58934fc73b1dc",
+      "bytes": 73484
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.1) Clamp.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.021%20%28D6.1%29%20Clamp.STL",
+      "git_blob_sha1": "e63f731880ace978db960c682b6c5ae18371933b",
+      "sha256": "b8ff526d697e79050d6ada2eac31a87f08da7a35000402e9235bee29617e6858",
+      "bytes": 73484
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.2) Clamp.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.021%20%28D6.2%29%20Clamp.STL",
+      "git_blob_sha1": "7e8c9e2028fce7ef0ba9577c80ff3dda0e76ab49",
+      "sha256": "e336266709ad47cad1c9dcfef7dce0ab3a0c3d560b1fe97d027a887f75432ed5",
+      "bytes": 73484
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.021 (D6.3) Clamp.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.021%20%28D6.3%29%20Clamp.STL",
+      "git_blob_sha1": "089f2b06d47a9a1c62c03500b11ecc23fdee26de",
+      "sha256": "cf45578a3211161365e6cad2415ab54529fe265e173c086a1fc1f7131d0e8620",
+      "bytes": 73484
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.030 Gear rack.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.030%20Gear%20rack.STL",
+      "git_blob_sha1": "e59507efc452b93108181684134db24421b5d1bd",
+      "sha256": "7d5fc2d18776725ececa88add05a28aa04c6153d3bf7ad0c52dbdee4690135b2",
+      "bytes": 22084
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.031 Gear rack.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.031%20Gear%20rack.STL",
+      "git_blob_sha1": "ae1c6fd237ac4a61889a64309df8bebe220c41bf",
+      "sha256": "48a987bc9f216cf795ec8e056fc9a67eae5e14d1fad468dbf29848cbc04e003b",
+      "bytes": 23584
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.040 Gear.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.040%20Gear.STL",
+      "git_blob_sha1": "a9f01e6daae52cf75fb6c1c06950815b859eef5d",
+      "sha256": "9f88db5828c1e26b7b15e3c0a4cfcea42805f0652b48beecca2ac57d037d8094",
+      "bytes": 55784
+    },
+    {
+      "path": "upstream/parallel-gripper/models/parts/RB9.01.062.100 Nail.STL",
+      "source_url": "https://raw.githubusercontent.com/roboninecom/SO-ARM100-101-Parallel-Gripper/42b4e72ffc3777820dc9d307787ade6a4e7b5bab/models/parts/RB9.01.062.100%20Nail.STL",
+      "git_blob_sha1": "3f265824516638b1429316dc3237c10e0c970918",
+      "sha256": "63e6615466ffc75e26843fd6de4895b8653f4afca017fe19f61ceeabf0dc8d96",
+      "bytes": 2684
+    },
+    {
+      "path": "upstream/stock-wrist-d405/LICENSE",
+      "source_url": "https://raw.githubusercontent.com/TheRobotStudio/SO-ARM100/141aea7bcac2744d92998e30268c413202a56f96/LICENSE",
+      "git_blob_sha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    {
+      "path": "upstream/stock-wrist-d405/Optional/Wrist_Cam_Mount_RealSense_D405/README.md",
+      "source_url": "https://raw.githubusercontent.com/TheRobotStudio/SO-ARM100/141aea7bcac2744d92998e30268c413202a56f96/Optional/Wrist_Cam_Mount_RealSense_D405/README.md",
+      "git_blob_sha1": "61dad80635cfeb018740f1fac99fe15027536f4c",
+      "sha256": "4f90f0baa94060373f99ffe9769159436fb5d4acf368f96634e4432a33803985",
+      "bytes": 383
+    },
+    {
+      "path": "upstream/stock-wrist-d405/Optional/Wrist_Cam_Mount_RealSense_D405/Wrist_Roll_D405_Holder.step",
+      "source_url": "https://raw.githubusercontent.com/TheRobotStudio/SO-ARM100/141aea7bcac2744d92998e30268c413202a56f96/Optional/Wrist_Cam_Mount_RealSense_D405/Wrist_Roll_D405_Holder.step",
+      "git_blob_sha1": "4cc3ca1346d823bb5938fc81befcb6dc1bd5e2b0",
+      "sha256": "37377fc44f2601371b25b4e0108c769e1acb17d53aa6466e4577440c463cc993",
+      "bytes": 817885
+    },
+    {
+      "path": "upstream/stock-wrist-d405/Optional/Wrist_Cam_Mount_RealSense_D405/Wrist_Roll_D405_Holder.stl",
+      "source_url": "https://raw.githubusercontent.com/TheRobotStudio/SO-ARM100/141aea7bcac2744d92998e30268c413202a56f96/Optional/Wrist_Cam_Mount_RealSense_D405/Wrist_Roll_D405_Holder.stl",
+      "git_blob_sha1": "59157da984223b47e2d7da5bbae1877461e4fdf3",
+      "sha256": "ab8a3c5cf151bf812a161a89fd79119f0152f4665421cf6bf4647346cd19917e",
+      "bytes": 723484
+    }
+  ]
+}

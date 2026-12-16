@@ -69,11 +69,37 @@ def test_camera_targets_do_not_confuse_primary_integrity_with_all_four_ready():
         clocks[name] = {"host_camera_read_completed"}
     result = review.assess(episode, ticks, cameras, topics, clocks)
     assert result["camera_target_review"]["all_four_views_ready"] is True
+    assert result["camera_target_review"]["table_and_wrist_ready"] is False
+    cameras["d405"] = list(cameras["realsense"])
+    clocks["d405"] = {"host_camera_read_completed"}
+    result = review.assess(episode, ticks, cameras, topics, clocks)
+    assert result["camera_target_review"]["table_and_wrist_ready"] is True
     cameras["camera_1"] = cameras["camera_1"][::3]
     result = review.assess(episode, ticks, cameras, topics, clocks)
     assert result["data_checks_passed"] is True
     assert result["camera_target_review"]["all_four_views_ready"] is False
     assert result["camera_target_review"]["views"]["camera_1"]["passes"] is False
+
+
+def test_model_01_uses_recorded_camera_roles_and_replays_from_control_ticks():
+    episode, ticks, cameras, topics, clocks = fixture_data()
+    timestamps = cameras.pop("obsbot")
+    clocks.pop("obsbot")
+    topics.pop("/robot/encoder/scene")
+    roles = ("realsense", "camera_1")
+    for name in roles:
+        cameras[name] = timestamps
+        clocks[name] = {"host_camera_read_completed"}
+
+    accepted = review.assess(episode, ticks, cameras, topics, clocks, task_views=roles)
+    assert accepted["data_checks_passed"]
+    assert accepted["camera_target_review"]["required_views"] == ["realsense", "camera_1"]
+
+    cameras["camera_1"] = timestamps[::2]
+    rejected = review.assess(episode, ticks, cameras, topics, clocks, task_views=roles)
+    assert not rejected["data_checks_passed"]
+    assert any("camera_1" in issue for issue in rejected["issues"])
+    assert all("OBSBOT" not in issue for issue in rejected["issues"])
 
 
 def test_health_review_retains_warning_identity_without_counting_messages_as_measurements():

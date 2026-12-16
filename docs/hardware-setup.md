@@ -3,6 +3,9 @@
 The SO-101 is a leader/follower pair with five arm joints plus a gripper (six
 actuators per arm), driven by Feetech **STS3215** bus servos over USB adapters.
 
+For a fresh download, first follow the [owner bring-up guide](start-here.md).
+This page supplies the detailed physical setup and native-camera workflow.
+
 Run the commands below from the repo root after `make install-robot`, with the
 venv active (`source .venv/bin/activate` puts `so101` on PATH).
 
@@ -11,8 +14,8 @@ venv active (`source .venv/bin/activate` puts `so101` on PATH).
 - 2× SO-101 arm kits (leader + follower), 6 STS3215 servos each
 - 2× Feetech USB bus-servo adapters (one per arm)
 - 1–2× USB cameras (a wrist cam greatly helps manipulation)
-- Correct supply for each build (the leader is 7.4V; confirm a follower's motor
-  voltage before connecting power); **a reachable power switch**
+- Correct supply for each build: verify both the leader and follower motor
+  variants and supply labels before power; **a reachable power switch**
 
 ## Before any arm power
 

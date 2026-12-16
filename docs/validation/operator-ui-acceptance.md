@@ -19,7 +19,7 @@ It is not a hardware qualification or permission to start motion.
 | Motor 5 responds across its intended range | Recorded leader demand exceeds ±160-degree follower bounds and accepted commands clip there | Supported leader/follower reference and cable-travel verification before changing mapping or bounds |
 | Automatic home/calibration | Installed-reference checks and the existing bounded recorded-rest return are exposed | Powered endpoint discovery is not implemented or qualified; manual endpoint data alone does not establish reliable safe contact detection |
 | Clean, analyzable MCAP | New segments include activity/episode IDs, source hashes, task/profile provenance; quality review separates control integrity from all-camera targets | All nine saved tuning runs remain review material; zero are qualified four-camera 30-fps task demonstrations |
-| Understandable repository | [Codebase tour](../codebase-tour.md), directory guides and archived build artifacts preserve runnable entry points | Operator source review |
+| Understandable repository | [Codebase tour](../development/codebase-tour.md), directory guides and archived build artifacts preserve runnable entry points | Operator source review |
 | Independent review | No blocking defects in scoped final review; 765 frontend tests, lint/build and focused 223-case backend group pass; latest idle recovery test also passes | Full CI result and physical acceptance remain separate gates |
 | Publish latest source | Changes remain local for review | User approval before Git commit/push |
 
@@ -41,4 +41,4 @@ It is not a hardware qualification or permission to start motion.
    an accepted training demonstration by default.
 
 See [G15 validation](g15.md), the [camera timing investigation](../hardware/camera-timing-investigation.md)
-and the [teleop benchmark](../teleop-performance-benchmark.md) for evidence scope.
+and the [teleop benchmark](teleop-performance-benchmark.md) for evidence scope.

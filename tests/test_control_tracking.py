@@ -21,6 +21,7 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
+from so101.services import robot_manager  # noqa: E402
 from so101.services.app import create_app  # noqa: E402
 from so101.services.robot_manager import get_manager  # noqa: E402
 from so101.services.routers import tracking  # noqa: E402
@@ -232,17 +233,34 @@ def test_c9_preview_without_execution_needs_no_sent_at(client: TestClient):
 # --- C9 / sim-B5: null depth holds the elbow ---------------------------------
 
 
+@pytest.fixture
+def tracking_stamp(manager_clock, monkeypatch):
+    """Freeze transport time for elbow tests, which do not exercise frame TTL."""
+    stamp = datetime.now(timezone.utc)
+
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return stamp.astimezone(tz) if tz else stamp.replace(tzinfo=None)
+
+    monkeypatch.setattr(robot_manager, "datetime", FixedDatetime)
+    return stamp.isoformat()
+
+
 @pytest.mark.parametrize("wrist", [{"x": 0.2, "z": None}, [0.2, 0.0, None]], ids=["dict", "list"])
-def test_c9_null_wrist_z_holds_the_elbow_at_its_engage_value(client: TestClient, wrist):
+def test_c9_null_wrist_z_holds_the_elbow_at_its_engage_value(
+    client: TestClient, wrist, tracking_stamp
+):
     _park_elbow(40.0)
     lease_id = _lease(client)
 
     first = client.post(
         "/api/tracking/arm-execute",
-        json=_frame(lease_id, 1, sent_at=_iso(), intent={}, wrist=wrist),
+        json=_frame(lease_id, 1, sent_at=tracking_stamp, intent={}, wrist=wrist),
     )
     following = client.post(
-        "/api/tracking/preview", json=_frame(lease_id, 2, sent_at=_iso(), intent={}, wrist=wrist)
+        "/api/tracking/preview",
+        json=_frame(lease_id, 2, sent_at=tracking_stamp, intent={}, wrist=wrist),
     )
 
     for response in (first, following):
@@ -252,24 +270,29 @@ def test_c9_null_wrist_z_holds_the_elbow_at_its_engage_value(client: TestClient,
         assert body["commanded_targets"]["elbow_flex"] == pytest.approx(40.0)
 
 
-def test_c9_null_z_returns_to_the_engage_value_not_the_last_command(client: TestClient):
+def test_c9_null_z_returns_to_the_engage_value_not_the_last_command(
+    client: TestClient, manager_clock, tracking_stamp
+):
     _park_elbow(40.0)
     lease_id = _lease(client)
     armed = client.post(
         "/api/tracking/arm-execute",
-        json=_frame(lease_id, 1, sent_at=_iso(), intent={}, wrist={"x": 0.2, "z": None}),
+        json=_frame(lease_id, 1, sent_at=tracking_stamp, intent={}, wrist={"x": 0.2, "z": None}),
     )
     assert armed.status_code == 200, armed.text
+    # Advance one tick without letting host scheduling expire the command stream.
+    manager_clock.advance(1 / 30)
     moved = client.post(
         "/api/tracking/preview",
-        json=_frame(lease_id, 2, sent_at=_iso(), intent={}, wrist={"x": 0.2, "z": 0.0}),
+        json=_frame(lease_id, 2, sent_at=tracking_stamp, intent={}, wrist={"x": 0.2, "z": 0.0}),
     )
     assert moved.status_code == 200, moved.text
     assert moved.json()["commanded_targets"]["elbow_flex"] < 40.0
 
+    manager_clock.advance(1 / 30)
     held = client.post(
         "/api/tracking/preview",
-        json=_frame(lease_id, 3, sent_at=_iso(), intent={}, wrist={"x": 0.2, "z": None}),
+        json=_frame(lease_id, 3, sent_at=tracking_stamp, intent={}, wrist={"x": 0.2, "z": None}),
     )
 
     assert held.status_code == 200, held.text

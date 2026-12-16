@@ -320,7 +320,7 @@ def test_teardown_error_stays_primary_when_terminal_journal_fsync_also_fails(mon
     path = _mock_checkpoint()
     real_fsync = evaluator.os.fsync
     fsync_calls = 0
-    real_disconnect = evaluator.PolicyRunner.disconnect_owned
+    real_halt = evaluator.PolicyRunner.halt_owned
 
     def fsync(fd: int) -> None:
         nonlocal fsync_calls
@@ -329,12 +329,12 @@ def test_teardown_error_stays_primary_when_terminal_journal_fsync_also_fails(mon
             raise OSError("injected terminal journal failure")
         real_fsync(fd)
 
-    def disconnect(self) -> None:
-        real_disconnect(self)
+    def halt(self) -> None:
+        real_halt(self)
         raise RuntimeError("injected torque-off cleanup failure")
 
     monkeypatch.setattr(evaluator.os, "fsync", fsync)
-    monkeypatch.setattr(evaluator.PolicyRunner, "disconnect_owned", disconnect)
+    monkeypatch.setattr(evaluator.PolicyRunner, "halt_owned", halt)
     run = EvalRun(_cfg(path, 1), score_fn=lambda episode: True, save=True)
 
     with pytest.raises(RuntimeError, match="torque-off cleanup failure") as raised:

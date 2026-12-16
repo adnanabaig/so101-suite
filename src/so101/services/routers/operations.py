@@ -13,7 +13,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from ...bringup.preflight import load_latest_report
 from ...bringup.serial_ports import permission_remediation, port_naming_hint
-from ...config import describe_sources, get_settings, settings_sources
+from ...config import Settings, describe_sources, get_settings, settings_sources
 from ...hardware.backend import (
     SIM_EXTRA_REMEDIATION,
     Backend,
@@ -23,8 +23,17 @@ from ...hardware.backend import (
 from ...hardware.calibration import CalibrationResult, counts_as_missing
 from ...hardware.cameras import configured_streams
 from ..guard import DEFAULT_ALLOWED_HOSTS, GuardPolicy
-from ..mcap_sessions import recorder_status, relay_status
-from ..orchestrator import OrchestratorStatus, add_service_journal, service_statuses, unit_states
+from ..mcap_sessions import recorder_status, relay_status, task_camera_views
+from ..orchestrator import (
+    UNIT_CATALOG,
+    OrchestratorStatus,
+    ServiceStatus,
+    active_service_faults,
+    add_service_journal,
+    service_statuses,
+    thor_catalog,
+    unit_states,
+)
 from ..robot_manager import get_manager
 from ..schemas import DiagnosticCheck, DiagnosticsResponse
 from ..store import get_store
@@ -32,16 +41,29 @@ from ..store import get_store
 router = APIRouter(tags=["operations"])
 
 
-@router.get("/api/orchestrator/status", response_model=OrchestratorStatus)
+@router.get(
+    "/api/orchestrator/status",
+    response_model=OrchestratorStatus,
+)
 def orchestrator_status(request: Request, response: Response) -> OrchestratorStatus:
-    """Inspect service health and the saved preflight without reading the motor buses."""
+    """Expose the latest automatic diagnostic and current service faults."""
     settings = get_settings()
-    services = service_statuses(
-        unit_states(),
-        motor_ready=current_backend(settings) == "real",
-        cameras=relay_status(),
-        recording=recorder_status(settings.data_dir),
-    )
+    services, required = collect_services(settings)
+    monitor = getattr(request.app.state, "automatic_preflight", None)
+    faults = []
+    ready = current_backend(settings) != "real"
+    report = load_latest_report(settings) if monitor is None else monitor.report
+    if monitor is not None:
+        status = get_manager().status()
+        faults = monitor.faults(status) + active_service_faults(services, required)
+        ready = (
+            monitor.ready()
+            and status.get("mode") == "idle"
+            and status.get("torque_state") == "off"
+            and not any(fault.critical for fault in faults)
+        )
+    # The journal may contain local paths and other sensitive runtime context.
+    # Require both a loopback peer and the same origin even with broad CORS.
     same_origin_only = GuardPolicy(frozenset(DEFAULT_ALLOWED_HOSTS), frozenset(), frozenset())
     if (
         request.client is not None
@@ -54,7 +76,37 @@ def orchestrator_status(request: Request, response: Response) -> OrchestratorSta
     ):
         add_service_journal(services)
     response.headers["Cache-Control"] = "no-store"
-    return OrchestratorStatus(services=services, preflight=load_latest_report(settings))
+    return OrchestratorStatus(
+        services=services, preflight=report, faults=faults, teleop_ready=ready
+    )
+
+
+def collect_services(settings: Settings) -> tuple[list[ServiceStatus], set[str]]:
+    views = task_camera_views(settings.camera_specs, settings.robot_model)
+    catalog = UNIT_CATALOG
+    thor = settings.service_layout == "thor"
+    motor = "so101-thor.service" if thor else "so101-motor.service"
+    recorder = "so101-thor-recording.service" if thor else "so101-recording.service"
+    if thor:
+        catalog = thor_catalog(views["wrist"])
+    states = unit_states(tuple(catalog))
+    active_cameras = {
+        spec.camera
+        for unit, spec in catalog.items()
+        if spec.camera is not None and states[unit] == "active"
+    }
+    services = service_statuses(
+        states,
+        motor_ready=current_backend(settings) == "real",
+        cameras=relay_status(active_cameras),
+        recording=recorder_status(settings.data_dir),
+        catalog=catalog,
+    )
+    # A standalone API has no suite units. Its real bus preflight still applies.
+    managed = thor or states[motor] not in {"not-found", "unknown"}
+    camera_units = {unit for unit, spec in catalog.items() if spec.camera in views.values()}
+    required = {motor, recorder} | camera_units if managed else set()
+    return services, required
 
 
 def _check(
@@ -286,8 +338,6 @@ def diagnostics() -> DiagnosticsResponse:
     live_cameras = [camera for camera in streams if manager.get_frame(camera) is not None]
     shared_cameras = []
     if backend == "real":
-        from ..mcap_sessions import relay_status
-
         shared_cameras = [name for name, state in relay_status().items() if state["live"]]
     camera_setting = "SO101_SIM_CAMERAS" if backend == "sim" else "SO101_CAMERAS"
     checks.append(
@@ -368,5 +418,6 @@ def diagnostics() -> DiagnosticsResponse:
 def events(
     limit: int = Query(default=100, ge=1, le=500),
     after_id: int | None = Query(default=None, ge=0),
+    before_id: int | None = Query(default=None, ge=1),
 ) -> dict:
-    return {"events": get_store().list_events(limit=limit, after_id=after_id)}
+    return {"events": get_store().list_events(limit=limit, after_id=after_id, before_id=before_id)}

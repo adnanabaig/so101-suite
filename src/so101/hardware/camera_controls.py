@@ -107,12 +107,38 @@ class V4L2Controls:
         os.close(self.descriptor)
 
 
+COLOR_SENSOR_EXPOSURE_UNIT = "100 microseconds (RGB/UVC exposure convention)"
+STEREO_SENSOR_EXPOSURE_UNIT = "microseconds (RealSense stereo-module exposure)"
+
+
+def color_control_sensor(rs, device):
+    """The sensor that owns the color stream, and its exposure unit.
+
+    The D435i has a separate RGB Camera sensor. The D405 has none; its color
+    comes from the Stereo Module, so ``first_color_sensor()`` raises
+    ``Could not find requested sensor type!`` and its controls live on the
+    sensor that streams color. Exposure there is in microseconds.
+    """
+    try:
+        return device.first_color_sensor(), COLOR_SENSOR_EXPOSURE_UNIT
+    except RuntimeError:
+        pass
+    for sensor in device.query_sensors():
+        if any(
+            profile.stream_type() == rs.stream.color for profile in sensor.get_stream_profiles()
+        ):
+            return sensor, STEREO_SENSOR_EXPOSURE_UNIT
+    raise RuntimeError("RealSense device has no sensor that streams color")
+
+
 class RealSenseControls:
+    exposure_unit = COLOR_SENSOR_EXPOSURE_UNIT
+
     def __init__(self, capture):
         import pyrealsense2 as rs
 
         device = capture.pipeline.get_active_profile().get_device()
-        self.sensor = device.first_color_sensor()
+        self.sensor, self.exposure_unit = color_control_sensor(rs, device)
         self.identity = "realsense:" + device.get_info(rs.camera_info.serial_number)
         self.options = {
             name: getattr(rs.option, option)
@@ -195,7 +221,7 @@ class CameraProfile:
                     {"identity": self.driver.identity, "values": self.saved}, sort_keys=True
                 ).encode()
             ).hexdigest(),
-            "exposure_unit": "100 microseconds (RGB/UVC exposure convention)",
+            "exposure_unit": getattr(self.driver, "exposure_unit", COLOR_SENSOR_EXPOSURE_UNIT),
         }
 
     def apply(self, changes, *, persist=True):

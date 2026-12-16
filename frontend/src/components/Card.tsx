@@ -19,14 +19,14 @@ export default function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded-2xl border border-slate-800 bg-slate-900/60 shadow-lg shadow-black/20 ${className}`}
+      className={`rounded-xl border border-slate-800 bg-slate-900/60 ${className}`}
     >
       {(title || actions || subtitle) && (
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-3">
           <div>
             {/* Pages own the h1; a card is a section under it. */}
             {title && (
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-200">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                 {title}
               </h2>
             )}

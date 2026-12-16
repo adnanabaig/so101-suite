@@ -169,11 +169,15 @@ def test_recorder_finalizes_external_file_and_reads_local_episode_metadata(tmp_p
     monkeypatch.setattr(recorder.time, "monotonic", lambda: next(moments))
     stop = SimpleNamespace(is_set=lambda: False, set=lambda: None, wait=lambda *args: None)
     monkeypatch.setattr(recorder.threading, "Event", lambda: stop)
-    monkeypatch.setattr(
-        recorder.threading,
-        "Thread",
-        lambda **kwargs: SimpleNamespace(start=lambda: None, join=lambda **kwargs: None),
-    )
+    camera_threads = {}
+
+    def make_thread(**kwargs):
+        if kwargs["target"] is recorder.camera_publisher:
+            name = kwargs["args"][0]
+            camera_threads[name] = kwargs.get("kwargs", {}).get("native_stream", False)
+        return SimpleNamespace(start=lambda: None, join=lambda **kwargs: None)
+
+    monkeypatch.setattr(recorder.threading, "Thread", make_thread)
     monkeypatch.setattr(
         recorder, "fetch", lambda route: b'{"events": []}' if "/api/events?" in route else b"{}"
     )
@@ -204,6 +208,9 @@ def test_recorder_finalizes_external_file_and_reads_local_episode_metadata(tmp_p
     assert annotations["active"]["id"] == "episode-1"
     assert "operator_id" not in annotations["active"]
     assert json.loads((state_dir / "episodes.json").read_text())["active"] == episode
+    assert camera_threads == dict.fromkeys(("obsbot", "realsense", "d405"), True) | dict.fromkeys(
+        ("camera_1", "camera_2", "obsbot_cv"), False
+    )
 
 
 def test_recorder_separates_raw_output_from_local_episode_metadata(tmp_path, monkeypatch):
@@ -227,6 +234,8 @@ def test_recorder_separates_raw_output_from_local_episode_metadata(tmp_path, mon
     monkeypatch.setattr(recorder.signal, "signal", lambda *args: None)
     ticks = iter([0, 0, 2])
     monkeypatch.setattr(recorder.time, "monotonic", lambda: next(ticks))
+    stop = SimpleNamespace(is_set=lambda: False, set=lambda: None, wait=lambda *args: None)
+    monkeypatch.setattr(recorder.threading, "Event", lambda: stop)
     monkeypatch.setattr(
         recorder.threading,
         "Thread",

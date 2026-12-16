@@ -10,4 +10,4 @@ and documented in [`.env.example`](../.env.example). The workstation's `.env`
 contains private, machine-specific values and is excluded from Git.
 
 Reference YAML presets are in [`configs/`](../configs), a separate purpose
-from these workstation integration files. See the [codebase tour](../docs/codebase-tour.md).
+from these workstation integration files. See the [codebase tour](../docs/development/codebase-tour.md).

@@ -6,3 +6,11 @@ coverage
 playwright-report
 test-results
 *.tsbuildinfo
+
+# Compiled twins of the Node-side TypeScript (tsconfig.node.json emits to
+# node_modules/.tmp). A stray vite.config.js would shadow vite.config.ts.
+/*.js
+!/eslint.config.js
+/*.d.ts
+/e2e/**/*.js
+/e2e/**/*.d.ts

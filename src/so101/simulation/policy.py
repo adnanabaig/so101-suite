@@ -27,6 +27,7 @@ Needs the ``[sim]`` extra.
 
 from __future__ import annotations
 
+import json
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -76,6 +77,85 @@ class HoldPolicy:
         if self._hold is None:
             self._hold = np.asarray(observation[STATE_KEY], dtype=np.float32).reshape(6).copy()
         return self._hold.copy()
+
+
+SIM_ROLE_CAMERAS = (("table", "front"), ("wrist", "wrist_cam"))
+
+
+class ActSimulationPolicy:
+    """Present named task views to an ACT checkpoint using simulator frames."""
+
+    def render_sizes(self) -> dict[str, tuple[int, int]]:
+        """Sim camera (W, H) per role: the recorded source size, else the trained shape."""
+        preprocessing = getattr(self.policy, "image_preprocessing", None) or {}
+        shapes = getattr(self.policy, "input_image_shapes", None) or {}
+        sizes: dict[str, tuple[int, int]] = {}
+        for role, camera in SIM_ROLE_CAMERAS:
+            key = f"observation.images.{role}"
+            spec = preprocessing.get(key) or {}
+            if spec.get("source_hw"):
+                height, width = spec["source_hw"]
+            elif key in shapes:
+                height, width, _ = shapes[key]
+            else:
+                continue
+            sizes[camera] = (int(width), int(height))
+        return sizes
+
+    def __init__(self, policy: Any) -> None:
+        self.policy = policy
+        self.features = policy.input_feature_keys
+
+    def reset(self) -> None:
+        self.policy.reset()
+
+    def select_action(self, observation: Mapping[str, Any]) -> Any:
+        inputs = dict(observation)
+        for role, camera in SIM_ROLE_CAMERAS:
+            feature = f"observation.images.{role}"
+            source = f"observation.images.{camera}"
+            if feature not in inputs and source in inputs:
+                inputs[feature] = inputs[source]
+        if self.features:
+            missing = self.features.difference(inputs)
+            if missing:
+                raise ValueError(
+                    "ACT checkpoint requires missing simulation inputs "
+                    f"{', '.join(sorted(missing))}. "
+                    "For table and wrist views, use --cameras front,wrist_cam."
+                )
+            inputs = {key: inputs[key] for key in self.features}
+        from ..policy.image_inputs import prepare_policy_images
+
+        inputs = prepare_policy_images(
+            inputs,
+            declared=self.features,
+            preprocessing=getattr(self.policy, "image_preprocessing", None),
+            expected_shapes=getattr(self.policy, "input_image_shapes", None),
+        )
+        return self.policy.select_action(inputs)
+
+
+def _is_act_checkpoint(path: Path) -> bool:
+    config = path / "config.json"
+    if not config.is_file():
+        return False
+    metadata = json.loads(config.read_text(encoding="utf-8"))
+    return (
+        isinstance(metadata, dict)
+        and (metadata.get("type") or metadata.get("policy_type")) == "act"
+    )
+
+
+def _load_act_checkpoint(path: Path) -> Policy:
+    from ..policy.checkpoint import preflight_policy
+    from ..policy.server import LeRobotPolicy
+
+    checkpoint = preflight_policy(path, backend="sim")
+    return ActSimulationPolicy(LeRobotPolicy(checkpoint.path, task=checkpoint.task))
+
+
+register_policy_loader(_is_act_checkpoint, _load_act_checkpoint)
 
 
 def make_policy(spec: str, task: Task, *, expert: ExpertConfig | None = None) -> Policy:
@@ -168,6 +248,7 @@ def evaluate(
     cameras: Sequence[str] = (),
     image_size: tuple[int, int] = (320, 240),
     frames: FrameSource | None = None,
+    camera_sizes: Mapping[str, tuple[int, int]] | None = None,
 ) -> EvalReport:
     """Run ``episodes`` seeded episodes (seed + i) and summarise the outcomes.
 
@@ -182,8 +263,19 @@ def evaluate(
         from .render import frame_source
 
         frames = frame_source()
+    if camera_sizes is None and cameras:
+        # A checkpoint trained on recorded cameras renders each sim view at the
+        # recorded source size, so its crop/resize applies exactly.
+        infer = getattr(policy_obj, "render_sizes", None)
+        inferred = infer() if callable(infer) else {}
+        camera_sizes = {camera: size for camera, size in inferred.items() if camera in cameras}
     runner = EpisodeRunner(
-        task_obj, servo_mode=servo_mode, cameras=cameras, image_size=image_size, frames=frames
+        task_obj,
+        servo_mode=servo_mode,
+        cameras=cameras,
+        image_size=image_size,
+        frames=frames,
+        camera_sizes=camera_sizes,
     )
     run_seeds = list(seeds) if seeds is not None else episode_seeds(seed, episodes)
     outcomes: list[dict[str, Any]] = []
@@ -224,7 +316,15 @@ def evaluate(
         physics_steps=steps * runner.substeps,
         servo_mode=servo_mode,
         instruction=task_obj.instruction,
-        extra={"cameras": list(cameras), "image_size": list(image_size)} if cameras else {},
+        extra=(
+            {
+                "cameras": list(cameras),
+                "image_size": list(image_size),
+                "camera_sizes": {k: list(v) for k, v in (camera_sizes or {}).items()},
+            }
+            if cameras
+            else {}
+        ),
     )
 
 

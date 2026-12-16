@@ -34,6 +34,13 @@ does, what is verified, what is not), then `CONTRIBUTING.md` (the dev loop).
 
 ## Safety rules (physical arm)
 
+Thor runs a fixed build throughout an operator session. Prepare changes as a
+numbered build away from the active runtime. The operator installs the staged
+build with `sudo roboinstall build NNNN` after saving recordings and confirming
+torque off. The installer stops the eligible services, then the operator
+selects the model with `roboselect`.
+See [Thor build releases](docs/operations/thor-releases.md).
+
 - The robot manager (`services/robot_manager.py`) is the only owner of the
   motor buses. Standalone CLI commands go through `bringup/standalone.py`
   (persisted latches, canonical device-global bus locks).
@@ -48,6 +55,17 @@ does, what is verified, what is not), then `CONTRIBUTING.md` (the dev loop).
   the contracts; keep them true when you change behaviour.
 
 ## Conventions
+
+- Read [the request ledger](docs/requests.md) on handoff. Record new operator
+  requests there and update the status and evidence when work changes.
+
+- For the operator-requested mechanical collaboration, follow
+  `docs/workflows/lead-claude-mechanical.md` and the current consolidated plan
+  `docs/plans/2026-11-25-rig-rework.md`. See `docs/workflows/project-ownership.md`
+  for Claude project lead and Codex senior reviewer duties. The existing Claude
+  printing session owns mechanical CAD/manufacturing review. Keep downloaded
+  sources intact, coordinate file ownership, and separate agent ACK, print
+  release and physical qualification. This does not expand hardware authority.
 
 - Commit messages: `<area>: <what changed>` (control, data, sim, ui, install,
   docs, ...). Small, reviewable commits.

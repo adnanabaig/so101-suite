@@ -503,6 +503,20 @@ def test_a_manual_mode_from_the_own_lease_does_not_cancel_the_torque_phase(clien
     assert lost is None
 
 
+def test_a_stop_transition_revokes_authority_before_the_stop_is_published(
+    client: TestClient, monkeypatch
+):
+    manager = get_manager()
+    lease_id = _lease(client)
+    with manager._lock:
+        monkeypatch.setitem(manager._stop_transitions, 1, (StopKind.HALT, False, False))
+        reason = manager._arm_authority_lost_locked(
+            lease_id, manager._authority_epoch, torque_phase=False
+        )
+        monkeypatch.delitem(manager._stop_transitions, 1)
+    assert reason == "a Halt or Collapse is being established"
+
+
 def test_an_estop_latched_during_the_torque_enable_write_is_cut_after_it(
     client: TestClient, monkeypatch
 ):

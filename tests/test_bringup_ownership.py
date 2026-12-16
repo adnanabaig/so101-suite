@@ -540,7 +540,8 @@ def test_replaced_device_node_is_refused_at_actual_open(
     with own.DeviceBusLock(settings, purpose="pinned old endpoint"):
         own.write_global_energized_intent(settings, purpose="pre-open durable intent")
         records_before = set(own._global_marker_root().glob("*.json"))
-        follower.unlink()
+        # Preserve the old inode while creating a distinct file at the same path.
+        follower.rename(follower.with_name("old-follower"))
         follower.touch()
         with pytest.raises(own.BusOwnershipError, match="was replaced"):
             own.require_device_lock(settings.follower_port)
@@ -1020,6 +1021,27 @@ def test_marker_publication_never_truncates_or_overwrites(
     assert destination.read_text(encoding="utf-8") == "original\n"
 
 
+def test_marker_write_failure_removes_unpublished_record(tmp_path, monkeypatch):
+    root = _use_private_marker_root(tmp_path, monkeypatch)
+    destination = root / "intent.json"
+
+    def fail_sync(_fd):
+        raise OSError("injected journal sync failure")
+
+    monkeypatch.setattr(own.os, "fsync", fail_sync)
+    with pytest.raises(OSError, match="injected journal sync failure"):
+        own._atomic_create_marker(destination, {"scope": "follower"})
+    assert list(root.iterdir()) == []
+
+
+def test_overlong_marker_is_rejected_before_a_record_is_created(tmp_path, monkeypatch):
+    root = _use_private_marker_root(tmp_path, monkeypatch)
+    monkeypatch.setattr(own, "_GLOBAL_MARKER_MAX_BYTES", 16)
+    with pytest.raises(own.GlobalEnergizedIntentError, match="payload exceeds"):
+        own._atomic_create_marker(root / "intent.json", {"scope": "follower"})
+    assert list(root.iterdir()) == []
+
+
 def test_marker_journal_records_are_immutable_single_links(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1116,6 +1138,30 @@ def test_windows_com_identity_is_independent_of_checkout(
     bare = own.canonical_device_identity("com3")
     namespaced = own.canonical_device_identity(r"\\.\COM3")
     assert bare.key == namespaced.key == r"windows-device:\\.\COM3"
+    own._revalidate_identity_endpoint(bare)
+
+
+def test_windows_path_is_unresolved_until_the_file_exists(tmp_path, monkeypatch):
+    monkeypatch.setattr(own, "_USE_MSVCRT", True)
+    port = tmp_path / "serial-adapter"
+    absent = own.canonical_device_identity(str(port))
+    assert not absent.resolved
+    port.touch()
+    present = own.canonical_device_identity(str(port))
+    assert present.resolved
+    assert present.endpoint_key.startswith("windows-file:")
+    assert present.path_key == absent.path_key
+    with pytest.raises(own.BusOwnershipError, match="unresolved when its lock was acquired"):
+        own._revalidate_identity_endpoint(absent)
+
+
+def test_a_locked_endpoint_that_disappears_is_refused_before_open(tmp_path):
+    port = tmp_path / "serial-adapter"
+    port.touch()
+    identity = own.canonical_device_identity(str(port))
+    port.unlink()
+    with pytest.raises(own.BusOwnershipError, match="disappeared before open"):
+        own._revalidate_identity_endpoint(identity)
 
 
 def test_windows_state_root_is_independent_of_temp(

@@ -16,7 +16,7 @@ from typing import Any
 
 from mcap.reader import make_reader
 
-CAMERAS = {"obsbot", "camera_1", "camera_2", "realsense"}
+CAMERAS = {"obsbot", "camera_1", "camera_2", "realsense", "d405"}
 
 
 def _public(value):
@@ -34,7 +34,15 @@ def _sample(values, maximum):
     return [values[index] for index in sorted(indexes)]
 
 
-def compressed_jpeg(payload: bytes) -> bytes:
+def image_media_type(image: bytes) -> str:
+    if image.startswith(b"\xff\xd8\xff") and image.endswith(b"\xff\xd9"):
+        return "image/jpeg"
+    if image.startswith(b"\x89PNG\r\n\x1a\n") and image.endswith(b"IEND\xaeB`\x82"):
+        return "image/png"
+    raise ValueError("Recorded camera image is not JPEG or PNG")
+
+
+def compressed_image(payload: bytes) -> bytes:
     offset = 0
 
     def varint():
@@ -64,8 +72,7 @@ def compressed_jpeg(payload: bytes) -> bytes:
                 raise ValueError("Truncated camera image")
             if field == 2:
                 image = payload[offset:end]
-                if not image.startswith(b"\xff\xd8\xff") or not image.endswith(b"\xff\xd9"):
-                    raise ValueError("Recorded camera image is not JPEG")
+                image_media_type(image)
                 return image
             offset = end
         else:
@@ -73,6 +80,13 @@ def compressed_jpeg(payload: bytes) -> bytes:
         if offset > len(payload):
             raise ValueError("Truncated camera message")
     raise ValueError("Camera image data is missing")
+
+
+def compressed_jpeg(payload: bytes) -> bytes:
+    image = compressed_image(payload)
+    if image_media_type(image) != "image/jpeg":
+        raise ValueError("Recorded camera image is not JPEG")
+    return image
 
 
 @lru_cache(maxsize=2)
@@ -168,6 +182,7 @@ def _timeline(episode_json: str, fingerprints: tuple) -> dict:
     for topic, row in latest.items():
         if snapshots[topic][-1]["seconds"] != row["seconds"]:
             snapshots[topic].append(row)
+    metadata = latest.get("/recording/metadata", {}).get("data", {})
     return {
         "episode": episode,
         "duration_seconds": (end - start) / 1e9,
@@ -178,6 +193,9 @@ def _timeline(episode_json: str, fingerprints: tuple) -> dict:
         "max_control_gap_seconds": max(intervals, default=0),
         "ticks": _sample(ticks, 3000),
         "profile": profile,
+        "robot_model": metadata.get("robot_model"),
+        "software_build": metadata.get("software_build"),
+        "wrist_mount": metadata.get("wrist_mount"),
         "cameras": sorted(cameras & CAMERAS),
         "topics": dict(counts),
         "snapshots": {topic: _sample(values, 400) for topic, values in snapshots.items()},
@@ -300,7 +318,7 @@ class McapReview:
         if not candidates:
             raise ValueError("No recorded camera frame within 500 ms")
         _, timestamp, data = min(candidates, key=lambda item: item[0])
-        return compressed_jpeg(data), timestamp, target
+        return compressed_image(data), timestamp, target
 
     def frames(self, episode_id, camera, seconds):
         if camera not in CAMERAS or not math.isfinite(seconds):
@@ -317,7 +335,7 @@ class McapReview:
                     end_time=episode["ended_at_ns"] + 1,
                 ):
                     if channel.message_encoding == "protobuf":
-                        yield message.log_time, compressed_jpeg(message.data)
+                        yield message.log_time, compressed_image(message.data)
 
     def reports(self):
         results = {}

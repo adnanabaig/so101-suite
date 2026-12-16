@@ -81,6 +81,7 @@ export const WORKSPACES = [
   { path: "/system", label: "System", sections: [
     { id: "diagnostics", label: "Diagnostics", legacy: "/diagnostics" },
     { id: "calibration", label: "Calibration", legacy: "/calibration" },
+    { id: "hardware", label: "Hardware 3D", legacy: "/hardware" },
     { id: "settings", label: "Settings", legacy: "/settings" },
     { id: "agent", label: "Agent lab", legacy: "/agent" },
   ] },

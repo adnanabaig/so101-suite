@@ -23,9 +23,8 @@ Sample age and paused sampling are distinct from connection freshness.
 Camera settings use each relay's capture owner and device-specific saved profiles;
 see [camera timing and appearance](hardware/camera-timing-investigation.md).
 
-Open **SoBrain** from the Learn sidebar. Its episode log includes interrupted
-entries and selects finalized recordings for playback. The player renders
-recorded camera streams and encoder poses
+Open **SoBrain** from the Learn sidebar. Its episode log selects playback and
+shows interrupted or unavailable entries. Playback renders finalized MCAP camera streams and recorded encoder poses
 on the episode clock. It sends no robot commands. Changing to a motion operation
 removes the recorded player. Charts use at most 3,000 display points; reported
 control-rate and gap statistics use every raw tick. Missing images and legacy

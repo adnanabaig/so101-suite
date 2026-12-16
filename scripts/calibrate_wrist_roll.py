@@ -339,6 +339,16 @@ def workflow(
     joint_kwargs = {"joint": joint} if joint != JOINT else {}
     baseline_path = args.baseline
     if baseline_path is None and not getattr(args, "fresh_reference", False):
+        if args.arm != "follower" or joint != JOINT:
+            # DEFAULT_BASELINE is the follower wrist-roll recording. Selecting it
+            # for another arm or joint can only fail its identity check later,
+            # with a message that hides the real cause.
+            raise ValueError(
+                f"The built-in baseline {DEFAULT_BASELINE} is the follower wrist-roll "
+                f"recording, not {args.arm} {joint}. Pass --baseline with a ten-trial "
+                f"{args.arm} session, or run calibrate-arm-manual --arm {args.arm} "
+                f"--joint {joint} for a fresh reference."
+            )
         baseline_path = settings.data_dir / "manual_joint_baselines" / joint / DEFAULT_BASELINE
     baseline = (
         load_baseline(baseline_path, settings, args.arm, joint=joint) if baseline_path else None

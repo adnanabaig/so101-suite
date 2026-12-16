@@ -102,6 +102,8 @@ class Shutdown:
 
     def interrupt(self, signum=None, frame=None) -> None:
         with self.lock:
+            if self.motor_off.is_set():
+                return
             previous = self.stage
             self.stage = min(2, self.stage + 1)
             current = self.stage
@@ -159,15 +161,18 @@ class Shutdown:
 
     def finish(self) -> None:
         while True:
-            if self.stage == 2 and not self.estop_done.is_set():
+            with self.lock:
+                stage = self.stage
+            if stage == 2 and not self.estop_done.is_set():
                 if time.monotonic() - self.last_emergency > 5:
                     self.emergency()
             if self.safe_to_stop_motor():
-                if self.stage == 2:
-                    if not self.safe_to_stop_motor():
+                with self.lock:
+                    if self.stage != stage:
                         continue
+                    self.motor_off.set()
+                if stage == 2:
                     force_units(suite.UNITS)
-                self.motor_off.set()
                 break
             time.sleep(0.2)
         subprocess.run(
@@ -198,26 +203,77 @@ def run(open_browser: bool) -> None:
             if shutdown.requested.is_set():
                 return
             started = True
-            suite.start_services()
-            deadline = time.monotonic() + 30
+            print("Starting SO-101 services · motion requires operator arming.", flush=True)
+            try:
+                suite.start_services()
+            except subprocess.CalledProcessError as error:
+                print(
+                    f"Systemd startup returned exit {error.returncode}. Checking unit status.",
+                    flush=True,
+                )
+            previous_blockers = None
+            previous_units: dict[str, str] = {}
+            previous_cameras: dict[str, str] = {}
+            api_seen_at = None
+            preflight = None
+            preflight_with_services = False
             while not shutdown.requested.is_set():
                 report = suite.status()
-                if report["motor"].get("backend") == "real":
-                    print(
-                        "Suite running: http://127.0.0.1:8000/operate\n"
-                        "Ctrl+C: Halt and safe shutdown. Ctrl+C again: E-stop / force workers.",
-                        flush=True,
-                    )
+                if shutdown.requested.is_set():
+                    break
+                api_ready = report.get("motor", {}).get("backend") == "real"
+                services_ready = report["startup_ready"]
+                if api_ready and api_seen_at is None:
+                    api_seen_at = time.monotonic()
+                    print("Motor API online · operator dashboard available.", flush=True)
                     if open_browser:
                         webbrowser.open(f"http://127.0.0.1:8000/operate?refresh={time.time_ns()}")
-                    threading.Thread(
+                initial_preflight_due = (
+                    preflight is None
+                    and api_seen_at is not None
+                    and time.monotonic() - api_seen_at >= 5
+                )
+                ready_preflight_due = (
+                    services_ready
+                    and not preflight_with_services
+                    and (preflight is None or not preflight.is_alive())
+                )
+                if api_ready and (initial_preflight_due or ready_preflight_due):
+                    preflight_with_services = services_ready
+                    print("Checking hardware power, firmware and preflight.", flush=True)
+                    preflight = threading.Thread(
                         target=report_hardware_preflight, args=(shutdown,), daemon=True
-                    ).start()
-                    break
-                if time.monotonic() >= deadline:
-                    raise RuntimeError("Motor API did not become ready; shutting down")
-                shutdown.requested.wait(0.2)
-            shutdown.requested.wait()
+                    )
+                    preflight.start()
+                for unit, item in report.get("services", {}).items():
+                    state = item["state"] or "unknown"
+                    if previous_units.get(unit) == state:
+                        continue
+                    previous_units[unit] = state
+                    print(f"{unit} · {state}", flush=True)
+                    if state == "failed":
+                        for message in suite.recent_unit_faults(unit):
+                            print(f"  {message}", flush=True)
+                for name in suite.CAMERA_PORTS:
+                    if name not in report:
+                        continue
+                    camera = report[name]
+                    state = camera["stream_state"]
+                    if previous_cameras.get(name) != state:
+                        previous_cameras[name] = state
+                        print(f"{name} · {suite.camera_summary(camera)}", flush=True)
+                blockers = tuple(report.get("startup_blockers", ()))
+                if blockers != previous_blockers:
+                    previous_blockers = blockers
+                    if services_ready:
+                        print(
+                            "Suite running: http://127.0.0.1:8000/operate\n"
+                            "Ctrl+C: Halt and safe shutdown. Ctrl+C again: E-stop / force workers.",
+                            flush=True,
+                        )
+                    else:
+                        print(f"Services blocked · {' · '.join(blockers)}", flush=True)
+                shutdown.requested.wait(2.0 if services_ready else 0.5)
         finally:
             try:
                 if started or shutdown.requested.is_set():

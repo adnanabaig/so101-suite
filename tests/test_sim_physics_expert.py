@@ -19,6 +19,7 @@ from so101.simulation.expert import (  # noqa: E402
     wrap_quarter_turn,
 )
 from so101.simulation.policy import (  # noqa: E402
+    ActSimulationPolicy,
     HoldPolicy,
     UnsupportedPolicyError,
     evaluate,
@@ -145,6 +146,28 @@ def test_policy_specs_and_the_loader_registry(tmp_path):
         from so101.simulation import policy as module
 
         module._LOADERS.pop()
+
+
+def test_act_simulation_adapter_maps_task_views_and_ignores_other_inputs():
+    class CheckpointPolicy:
+        input_feature_keys = {"observation.images.table", "observation.images.wrist"}
+
+        def select_action(self, observation):
+            return observation
+
+    adapter = ActSimulationPolicy(CheckpointPolicy())
+    observations = {
+        "observation.images.front": "table frame",
+        "observation.images.wrist_cam": "wrist frame",
+        "observation.images.obsbot": "operator frame",
+    }
+    assert adapter.select_action(observations) == {
+        "observation.images.table": "table frame",
+        "observation.images.wrist": "wrist frame",
+    }
+    del observations["observation.images.wrist_cam"]
+    with pytest.raises(ValueError, match="observation.images.wrist"):
+        adapter.select_action(observations)
 
 
 def test_wilson_interval():

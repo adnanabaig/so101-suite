@@ -14,6 +14,7 @@ from ..bringup.standalone import StandaloneAccess, refuse_real_motion, standalon
 from ..hardware.cameras import CameraManager, stream_feature_names
 from ..hardware.follower import SO101Follower
 from ..logging import get_logger
+from .image_inputs import prepare_policy_images
 from .server import Policy
 
 log = get_logger(__name__)
@@ -78,7 +79,14 @@ def _build_observation(
     declared = _declared_inputs(policy)
     if declared is not None:
         obs = {key: value for key, value in obs.items() if key in declared}
-    return obs
+    # Same crop/resize as the training export; refuses a missing camera or a
+    # frame shape the checkpoint was not trained on, before any action.
+    return prepare_policy_images(
+        obs,
+        declared=declared,
+        preprocessing=getattr(policy, "image_preprocessing", None),
+        expected_shapes=getattr(policy, "input_image_shapes", None),
+    )
 
 
 class PolicyRunner:

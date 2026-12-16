@@ -88,6 +88,9 @@ CLI_REPORT_MAX_AGE = timedelta(hours=2)
 DEFAULT_HALT_HOLD_S = 60.0
 DEFAULT_SUPERVISION_GRACE_S = 5.0
 DEFAULT_COLLAPSE_SPEED_DEG_S = 15.0
+# The v1 acceptance bar for a Collapse trial (docs/plans/2026-10-07-v1-e2e-execution.md),
+# deliberately stricter than the runtime bound so101.config.collapse_timeout_bound: the
+# runtime bound decides when to give up on a descent; this grades the descent.
 COLLAPSE_TIMEOUT_MARGIN_S = 2.0
 COLLAPSE_TIMEOUT_MAX_S = 12.0
 

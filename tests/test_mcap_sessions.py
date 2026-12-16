@@ -103,18 +103,116 @@ def api(monkeypatch):
         owns_operation=lambda operator: operator == "operator",
     )
     monkeypatch.setattr(mcap, "get_manager", lambda: manager)
-    monkeypatch.setattr(mcap, "relay_status", lambda: {"obsbot": {"live": True}})
+    monkeypatch.setattr(
+        mcap, "relay_status", lambda: {name: {"live": True} for name in ("realsense", "d405")}
+    )
     return TestClient(create_app()), state, folder
+
+
+@pytest.mark.parametrize("payload", [{}, {"task": ""}, {"task": " \t\n "}])
+def test_episode_start_rejects_blank_task(api, payload):
+    client, _, _ = api
+    result = client.post("/api/mcap/episodes/start", json={"operator_id": "operator", **payload})
+    assert result.status_code == 422
+    assert mcap.sessions().snapshot()["active"] is None
+
+
+def test_saved_episode_requires_persisted_review_before_next_recording(api):
+    client, _, folder = api
+    start = {"operator_id": "operator", "task": "fold_yellow_cloth_v1"}
+    episode = client.post("/api/mcap/episodes/start", json=start).json()
+    episode_id = episode["id"]
+    saved = client.post(
+        "/api/mcap/episodes/save", json={"operator_id": "operator", "episode_id": episode_id}
+    )
+    assert saved.json()["review_decision"] == "pending"
+    assert client.post("/api/mcap/episodes/start", json=start).status_code == 409
+    review = {"episode_id": episode_id, "decision": "accepted"}
+    assert client.post("/api/mcap/episodes/review", json=review).status_code == 422
+    review.update(task_complete=True, views_usable=True, motion_usable=True)
+    result = client.post("/api/mcap/episodes/review", json=review)
+    assert result.json()["review_decision"] == "accepted"
+    assert client.post("/api/mcap/episodes/review", json=review).json() == result.json()
+    saved_on_disk = json.loads((folder / "episodes.json").read_text())["episodes"][-1]
+    assert saved_on_disk["review_decision"] == "accepted"
+    assert client.post("/api/mcap/episodes/start", json=start).status_code == 200
+
+
+def test_declined_episode_is_saved_and_does_not_block_retries(tmp_path):
+    episodes = McapEpisodes(tmp_path)
+    initial = episodes.start("operator", "test", "leader_teleop", "segment.mcap")
+    episode_id = initial["id"]
+    episodes.finish("operator", episode_id)
+    declined = episodes.review(episode_id, "declined", " Camera occluded ")
+    assert declined["status"] == "saved"
+    assert declined["review_decision"] == "declined"
+    assert declined["review_reason"] == "Camera occluded"
+    episodes = McapEpisodes(tmp_path)
+    assert episodes.snapshot()["episodes"] == [declined]
+    assert episodes.start("operator", "test", "leader_teleop", "next.mcap")["id"] != episode_id
+
+
+@pytest.mark.parametrize(
+    "missing,expected", [(None, None), ("d405", "D405 wrist"), ("realsense", "D435i table")]
+)
+def test_episode_start_requires_only_training_feeds(api, monkeypatch, missing, expected):
+    client, _, _ = api
+    feeds = {"realsense": {"live": True}, "d405": {"live": True}, "camera_1": {"live": False}}
+    if missing:
+        feeds.pop(missing)
+    monkeypatch.setattr(mcap, "relay_status", lambda: feeds)
+
+    result = client.post(
+        "/api/mcap/episodes/start", json={"operator_id": "operator", "task": " pick "}
+    )
+
+    if expected:
+        assert result.status_code == 409
+        assert expected in result.json()["detail"]
+        assert mcap.sessions().snapshot()["active"] is None
+    else:
+        assert result.status_code == 200, result.text
+        assert result.json()["task"] == "pick"
+
+
+def test_episode_uses_configured_usb_wrist_camera(api, monkeypatch):
+    client, _, _ = api
+    monkeypatch.setattr(
+        mcap.get_manager().settings,
+        "cameras",
+        "table=realsense:12345,wrist=/dev/v4l/by-id/usb-wrist-video-index0",
+    )
+    feeds = {"realsense": {"live": True}, "camera_1": {"live": False}}
+    monkeypatch.setattr(mcap, "relay_status", lambda: feeds)
+    assert client.get("/api/mcap/status").json()["task_views"]["wrist"] == "camera_1"
+    failed = client.post(
+        "/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"}
+    )
+    assert failed.status_code == 409
+    assert "USB wrist camera" in failed.json()["detail"]
+    feeds["camera_1"]["live"] = True
+    result = client.post(
+        "/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"}
+    )
+    assert result.status_code == 200
 
 
 def test_api_episode_flow_requires_live_recorder_and_leader_mode(api):
     client, state, folder = api
     state["mode"] = "idle"
     assert (
-        client.post("/api/mcap/episodes/start", json={"operator_id": "operator"}).status_code == 409
+        client.post(
+            "/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"}
+        ).status_code
+        == 409
     )
     state["mode"] = "teleop"
-    assert client.post("/api/mcap/episodes/start", json={"operator_id": "other"}).status_code == 409
+    assert (
+        client.post(
+            "/api/mcap/episodes/start", json={"operator_id": "other", "task": "pick"}
+        ).status_code
+        == 409
+    )
     response = client.post(
         "/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"}
     )
@@ -134,13 +232,16 @@ def test_api_episode_flow_requires_live_recorder_and_leader_mode(api):
     assert client.get("/api/mcap/status").json()["active"] is None
     (folder / "status.json").write_text('{"active":false,"updated_at":0}')
     assert (
-        client.post("/api/mcap/episodes/start", json={"operator_id": "operator"}).status_code == 409
+        client.post(
+            "/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"}
+        ).status_code
+        == 409
     )
 
 
 def test_stop_marks_active_episode_interrupted_and_stale_recording_is_visible(api):
     client, state, folder = api
-    client.post("/api/mcap/episodes/start", json={"operator_id": "operator"})
+    client.post("/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"})
     state["mode"] = "idle"
     before = (folder / "episodes.json").read_bytes()
     status = client.get("/api/mcap/status").json()
@@ -189,7 +290,9 @@ def test_camera_proxy_only_reads_fixed_local_relays(api, monkeypatch):
 @pytest.mark.parametrize("failure", ["gap", "stale", "error", "wrong_activity"])
 def test_real_episode_is_interrupted_when_control_capture_is_lost(api, failure):
     client, state, folder = api
-    episode = client.post("/api/mcap/episodes/start", json={"operator_id": "operator"}).json()
+    episode = client.post(
+        "/api/mcap/episodes/start", json={"operator_id": "operator", "task": "pick"}
+    ).json()
     state["backend"] = "real"
     recording = json.loads((folder / "status.json").read_text())
     recording.update(activity_id=episode["id"], control_received_at=time.time())
@@ -249,3 +352,77 @@ def test_ready_idle_recorder_acknowledges_capture_before_episode_can_be_demonstr
     assert episode["status"] == "recording"
     assert episode["started_at_ns"] >= original_start[0]
     assert episode["starting_segment"].endswith("episode.mcap.active")
+
+
+def test_saved_episode_from_before_review_gating_takes_one_review(tmp_path):
+    episodes = McapEpisodes(tmp_path)
+    initial = episodes.start("operator", "fold_yellow_cloth_v1", "leader_teleop", "segment.mcap")
+    episode_id = initial["id"]
+    episodes.finish("operator", episode_id)
+    index = tmp_path / "mcap/episodes.json"
+    state = json.loads(index.read_text())
+    state["episodes"][-1].pop("review_decision")  # as recorded by build 0001
+    index.write_text(json.dumps(state))
+    episodes = McapEpisodes(tmp_path)
+    episodes.require_review()  # legacy episodes never block recording
+    accepted = episodes.review(episode_id, "accepted", "")
+    assert accepted["review_decision"] == "accepted"
+    with pytest.raises(ValueError, match="No pending review"):
+        episodes.review(episode_id, "declined", "changed my mind")
+    unsaved = episodes.start("operator", "fold_yellow_cloth_v1", "leader_teleop", "b.mcap")
+    with pytest.raises(ValueError, match="No pending review"):
+        episodes.review(unsaved["id"], "accepted", "")
+
+
+def test_the_automatic_label_sits_beside_the_operators_review(tmp_path):
+    episodes = McapEpisodes(tmp_path)
+    episode_id = episodes.start("operator", "fold_yellow_cloth_v1", "leader_teleop", "a.mcap")["id"]
+    episodes.finish("operator", episode_id)
+
+    labelled = episodes.auto_review(episode_id, "accepted", "auto-review: clean", "v1")
+
+    # The operator's pending review still gates the next recording.
+    assert labelled["review_decision"] == "pending"
+    assert labelled["auto_review"]["decision"] == "accepted"
+    assert labelled["auto_review"]["verifier"] == "v1"
+    with pytest.raises(ValueError, match="Accept or decline"):
+        episodes.require_review()
+    # The operator's decision never moves the automatic label, and a newer
+    # automatic run replaces the older one.
+    reviewed = episodes.review(episode_id, "declined", "folded back")
+    assert reviewed["review_decision"] == "declined"
+    assert reviewed["auto_review"]["decision"] == "accepted"
+    again = episodes.auto_review(episode_id, "declined", "rerun", "v2")
+    assert again["review_decision"] == "declined" and again["auto_review"]["verifier"] == "v2"
+    # Both survive a restart.
+    reloaded = McapEpisodes(tmp_path).snapshot()["episodes"][-1]
+    assert reloaded["review_decision"] == "declined"
+    assert reloaded["auto_review"]["decision"] == "declined"
+
+
+def test_only_a_saved_episode_takes_an_automatic_label(tmp_path):
+    episodes = McapEpisodes(tmp_path)
+    active = episodes.start("operator", "fold_yellow_cloth_v1", "leader_teleop", "a.mcap")
+    with pytest.raises(ValueError, match="saved"):
+        episodes.auto_review(active["id"], "accepted", "", "")
+    with pytest.raises(ValueError, match="No saved episode"):
+        episodes.auto_review("0" * 32, "accepted", "", "")
+
+
+def test_auto_review_route_keeps_the_operator_gate(api):
+    client, _, _ = api
+    start = {"operator_id": "operator", "task": "fold_yellow_cloth_v1"}
+    episode_id = client.post("/api/mcap/episodes/start", json=start).json()["id"]
+    client.post(
+        "/api/mcap/episodes/save", json={"operator_id": "operator", "episode_id": episode_id}
+    )
+
+    label = {"episode_id": episode_id, "decision": "accepted", "verifier": "test"}
+    result = client.post("/api/mcap/episodes/auto-review", json=label)
+
+    assert result.status_code == 200, result.text
+    assert result.json()["auto_review"]["decision"] == "accepted"
+    assert result.json()["review_decision"] == "pending"
+    assert client.post("/api/mcap/episodes/start", json=start).status_code == 409
+    bad = {**label, "decision": "maybe"}
+    assert client.post("/api/mcap/episodes/auto-review", json=bad).status_code == 422

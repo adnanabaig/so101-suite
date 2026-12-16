@@ -1,52 +1,33 @@
-# Documentation
+# SO-101 Suite documentation
 
-Start with the [project overview](../README.md) and
-[G15 validation status](validation/g15.md).
+**New to the Suite?** Follow [Start here](start-here.md) from a fresh checkout to
+your first reviewed robot episode. **Running an existing rig?** Open the
+[Operations guide](operations/README.md) for preflight, teleop, and recording.
 
-For a first walkthrough, read [How SO101 works](codebase-tour.md). It maps the
-folders, services, command flow and recording storage in reading order.
+**Picking up the project?** Open the [Research whiteboard](plans/research-whiteboard.md) for the current bench and simulation checklist.
 
-## Setup and operation
+## Find a guide
 
-- [Development preview checks](validation/development-preview.md): publication checks and known limits.
-- [Foreground session](suite-session.md): terminal lifecycle and two-stage Ctrl+C shutdown.
-- [Getting started](getting-started.md): development and application entry points.
-- [Hardware setup](hardware-setup.md) and [bring-up](bring-up.md): physical setup and checks.
-- [Operator UI](operator-ui.md): control pages and stop behavior.
-- [Operate acceptance record](validation/operator-ui-acceptance.md): requested features, current evidence and remaining physical checks.
-- [Teleop and MCAP workflow](teleop-workflow.md): demonstrations, thumbsticks and motor mapping.
-- [MCAP storage](mcap-storage.md): external volume checks, migration and recording capacity.
-- [Manipulation roadmap and research thesis](plans/2026-10-27-manipulation-roadmap.md): qualification gates, episodes, pick-and-place and learning experiments.
-- [Current research roadmap](plans/research-roadmap.md): parallel bench and software work and the next evidence to collect.
-- [Robot error codes](operations/error-codes.md): active codes, preflight findings, and reserved future identifiers.
-- [Camera mounting brief](hardware/camera-mount-brief.md): D435i with existing supports; future CAD requirements.
-- [Simulation](simulation.md): hardware-free development and physics.
-- [Troubleshooting](troubleshooting.md): diagnostic paths.
-
-## Engineering
-
-- [Architecture](architecture.md): application boundaries.
-- [Tool stack and integration direction](plans/2026-10-27-tool-stack.md): Suite UI, MuJoCo, Foxglove, recording and CI responsibilities.
-- [Control-plane safety](control-plane-safety.md): bus ownership, limits and stops.
-- [Control-plane security](control-plane-security.md): local access and command authority.
-- [Contributing](../CONTRIBUTING.md): development loop and verification gates.
-- [Installation](install.md): packaging and supported target.
-
-## Repository layout
-
-| Location | Purpose |
+| I want to… | Open |
 | --- | --- |
-| `src/so101/` | Python application, motor controller, data and simulation |
-| `frontend/` | React UI and frontend tests |
-| `scripts/` | Development, validation and workstation helpers |
-| `config/services/` | User service definitions |
-| `config/visualization/` | Foxglove/OBS layouts and viewer dependencies |
-| `config/rigs/` | Example workstation profile |
-| `configs/` | Robot, camera, tracking and simulation presets |
-| `tests/` | Backend and workflow tests |
-| `data/`, `datasets/`, `outputs/` | Local operator data, excluded from Git |
-| `submission/` | Local GitHub review copy and ZIP, excluded from Git |
+| Install the Suite, configure an arm, and run preflight | [Start here](start-here.md) |
+| Start services, teleoperate, save an MCAP, or review a recording | [Operations](operations/README.md) |
+| Calibrate the arms, set up cameras, or fit the gripper and mount | [Hardware](hardware/README.md) |
+| Find the runtime, services, teleop, agents, tools, and config | [Workspace map](development/codebase-tour.md#folder-map) |
+| Find the code, run tests, or work in simulation | [Development](development/README.md) |
+| Prepare training data, evaluate a policy, or use Thor | [Learning and compute](learning/README.md) |
+| Read the experiment plan, checkpoints, and evaluation criteria | [Research roadmap](plans/research-roadmap.md) |
+| See what was tested on the G15 and what remains open | [Validation](validation/README.md) |
+| Find current work, ownership, and review steps | [Plans](plans/README.md) · [Project workflows](workflows/README.md) |
+| See operator requests, blockers, and pending decisions | [Request ledger](requests.md) |
+| Read earlier designs and audits | [Archive](archive/README.md) |
 
-Root commands such as `start`, `services` and `calibrate-leader` remain stable
-operator entry points. Historical specifications live under `plans/` and
-`SUITE_V*.md`; they describe intent and must not be mistaken for current results.
+The [project overview](../README.md) summarizes the Suite. The
+[G15 validation record](validation/g15.md) describes the scope of the bench
+tests. Plans describe proposed work and link to evidence as it becomes available.
+
+## Open in Obsidian
+
+Choose **Open folder as vault** and select the `so101-suite` checkout. Open
+`docs/README.md` and bookmark it as your home note. Opening the checkout keeps
+links to the printing checkpoint and hardware files inside the vault.

@@ -1,0 +1,15 @@
+{
+  "part_name": "d405_wrist_mount",
+  "material": "Kingroon PETG",
+  "description": "Sample 45-degree Intel RealSense D405 camera bracket for an SO-ARM101 Norma gripper wrist",
+  "sample_only": true,
+  "fasteners": {
+    "camera_mount": "2x M3 through-holes, 20 mm spacing, counterbored for M3 socket heads",
+    "wrist_mount": "4x M2.5 through-holes, 16 x 16 mm square pattern"
+  },
+  "constraints": {
+    "min_wall_mm": 2.4,
+    "max_overhang_deg": 45,
+    "cable_relief_clearance_mm": 8.0
+  }
+}

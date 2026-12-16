@@ -59,19 +59,18 @@ interface EpisodeState {
   frames: number;
 }
 
-export default function TeleopRecord({ tools, readinessInitiallyOpen = false }: { tools?: ReactNode; readinessInitiallyOpen?: boolean }) {
+export default function TeleopRecord({ tools }: { tools?: ReactNode }) {
   const [manual, setManual] = useState(false);
   const [nativeRecording, setNativeRecording] = useState(false);
   const { status } = useSafety();
-  return <div className="lg:h-full lg:min-h-0">
+  return <div className="h-full min-h-0">
     <h1 className="sr-only">SoTeleop</h1>
-    <McapWorkflow readinessInitiallyOpen={readinessInitiallyOpen} extraControls={<section className="space-y-3">
-      <h2 className="text-sm font-medium">Tools</h2>
-      <Button variant="secondary" onClick={() => setManual(true)}>Open manual controls</Button>
-      {status?.backend !== "real" && <Button variant="secondary" onClick={() => setNativeRecording(true)}>Advanced dataset tools</Button>}
+    <McapWorkflow extraControls={<div>
+      <Button variant="secondary" className="w-full" onClick={() => setManual(true)}>Manual controls</Button>
+      {status?.backend !== "real" && <Button variant="secondary" className="w-full" onClick={() => setNativeRecording(true)}>Dataset tools</Button>}
       {tools}
-      <a href="/calibration" className="block text-xs text-cyan-300 hover:underline">Calibration &amp; pose checks →</a>
-    </section>} />
+      <a href="/calibration" className="flex h-9 w-full items-center justify-center rounded-lg border border-slate-700 bg-slate-800/60 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-400">Calibration →</a>
+    </div>} />
     <Dialog open={manual} title="Keyboard & thumbstick control" size="wide"
       description="Stop leader teleop before taking manual control."
       actions={<Button variant="secondary" onClick={() => setManual(false)}>Close manual controls</Button>}>
@@ -253,7 +252,7 @@ export function NativeRecordingWorkspace({ embedded = false }: { embedded?: bool
             {[teleopStart.err, teleopStop.err].map(
               (message, index) =>
                 message && (
-                  <p key={index} role="alert" className="text-sm text-red-300">
+                  <p key={index} role="alert" className="text-sm text-rose-300">
                     {message}
                   </p>
                 ),
@@ -379,7 +378,7 @@ export function NativeRecordingWorkspace({ embedded = false }: { embedded?: bool
           {[recStart.err, recEpisode.err, recStop.err].map(
             (message, index) =>
               message && (
-                <p key={index} role="alert" className="text-sm text-red-300">
+                <p key={index} role="alert" className="text-sm text-rose-300">
                   {message}
                 </p>
               ),

@@ -1,0 +1,78 @@
+INFO  pose: tilt 23.75° below the wrist face toward the tips, yaw 35.0° toward the moving jaw, roll 0; lens (front-face centre) [-5.0, -20.0, 40.0]; camera rear-bottom edge [-21.93, -44.17, 30.04]
+PASS  bracket: one closed solid, 14.84 cm³ (~18.8 g solid PETG)
+INFO  bracket envelope X 50.3 x Y 69.2 x Z 66.5 mm; strip 5.0 mm, tab 4.0 mm under the heads, plate 5.0 mm
+PASS  bracket vs wrist, servo and jaws -10..100°: max penetration 0.018 mm (wrist), max overlap 4.321 mm³ (≤ 0.05 mm = face contact)
+PASS  camera vs wrist, servo and jaws -10..100°: max penetration 0.000 mm (wrist), max overlap 0.000 mm³ (≤ 0.05 mm = face contact)
+INFO  closest bracket vertex (Z < 8) to any jaw pose: 1.85 mm
+PASS  bracket vs D405 body (0.05 mm inset) overlap 0.000 mm³ (seat faces touch by design)
+PASS  tab seat on the wrist face patch: 286 mm² of 366 mm² tab underside (78%); patch 436 mm²
+PASS  nothing below the wrist face (min Z 0.000)
+PASS  D405 rear face seats flat on the plate: 1172 mm² contact
+PASS  D405 bottom rests on the ledge: 745 mm² contact (sets the row height datum)
+PASS  wrist screw X=-4.06: vertical Ø5.2 driver open from above to the head seat (bracket fitted, camera off)
+PASS  wrist screw X=-4.06: head bears on the tab top at Z=4.0
+PASS  wrist screw X=-4.06: socket head envelope clear of the strip step (0.000 mm³)
+INFO  wrist screw X=-4.06: head vs fitted D405 0.00 mm³ (clear)
+PASS  wrist screw X=+4.06: vertical Ø5.2 driver open from above to the head seat (bracket fitted, camera off)
+PASS  wrist screw X=+4.06: head bears on the tab top at Z=4.0
+PASS  wrist screw X=+4.06: socket head envelope clear of the strip step (0.000 mm³)
+INFO  wrist screw X=+4.06: head vs fitted D405 0.00 mm³ (clear)
+INFO  stock M3x8 in the wrist: tip Z -4.0, captive-nut engagement 0.5 of 2.4 mm (too short)
+INFO  stock M3x10 in the wrist: tip Z -6.0, captive-nut engagement 2.4 of 2.4 mm (full; specified)
+PASS  wrist screws M3x10: full 2.4 mm nut engagement and tip Z -6.0 stays inside the nut pocket (to -6.78)
+PASS  camera screws M3x8 through the 5.0 mm plate: insertion 3.0 mm (D405 maximum 4.0, ≥ 2.5 = 5 threads of 0.5 pitch)
+PASS  camera screw X=-25.3: driver line along the screw axis clear for 70 mm behind the head
+PASS  camera screw X=-25.3: head bears on the plate back (0.05 mm off the nominal face)
+PASS  camera screw X=-8.9: driver line along the screw axis clear for 70 mm behind the head
+PASS  camera screw X=-8.9: head bears on the plate back (0.05 mm off the nominal face)
+PASS  USB-C plug envelope -X side (32 x 9 x 14 mm) vs arm, jaws and bracket: 0.000 mm³ (wrist)
+PASS  USB-C plug envelope +X side (32 x 9 x 14 mm) vs arm, jaws and bracket: 0.000 mm³ (wrist)
+INFO  stock camera mount (reference): 0 sweep poses collide
+PASS  bracket: wrist flex ±95° x roll ±150° (420 poses) vs wrist-flex link and lower arm: 0 poses collide, 0 beyond the stock mount
+PASS  D405: wrist flex ±95° x roll ±150° (420 poses) vs wrist-flex link and lower arm: 0 poses collide, 0 beyond the stock mount
+PASS  USB plug -X: wrist flex ±95° x roll ±150° (420 poses) vs wrist-flex link and lower arm: 0 poses collide, 0 beyond the stock mount
+FAIL  USB plug +X: wrist flex ±95° x roll ±150° (420 poses) vs wrist-flex link and lower arm: 3 poses collide, 3 beyond the stock mount
+INFO  reference: installed WO-015 bracket minimum clearance 0.40 mm at wrist pose wrist_flex -25° / roll -15° (advisory: visual check for rubbing)
+PASS  bracket: minimum clearance to the wrist-flex link and lower arm over the 420-pose sweep 2.04 mm (≥ 1.5 mm: print tolerance + backlash + registration) at wrist pose wrist_flex -25° / roll -45°
+PASS  D405: minimum clearance to the wrist-flex link and lower arm over the 420-pose sweep 6.44 mm (≥ 1.5 mm: print tolerance + backlash + registration) at lower_arm pose wrist_flex +95° / roll +105°
+INFO  print: on its side, the local x = -9.50 profile face on the bed (+r up), height 32.4 mm; bed contact 547 mm²
+PASS  print: sloped overhang flatter than 45°: 0.00 mm² (support-free)
+PASS  print: horizontal bridges 0.0 mm² (slot peaks only)
+PASS  print: wrist hole at X=-4.1 is teardropped toward +r (down-facing > 45° inside: 0.00 mm²)
+PASS  print: wrist hole at X=+4.1 is teardropped toward +r (down-facing > 45° inside: 0.00 mm²)
+PASS  print: camera slot at X=-25.3 is teardropped toward +r (down-facing > 45° inside: 0.00 mm²)
+PASS  print: camera slot at X=-8.9 is teardropped toward +r (down-facing > 45° inside: 0.00 mm²)
+PASS  wrist hole at X=-4.1: open through the part (Ø2.0 core, 0 of 135 probe points in material)
+PASS  wrist hole at X=+4.1: open through the part (Ø2.0 core, 0 of 135 probe points in material)
+PASS  camera slot at X=-25.3: open through the part (Ø2.0 core, 0 of 135 probe points in material)
+PASS  camera slot at X=-8.9: open through the part (Ø2.0 core, 0 of 135 probe points in material)
+INFO  print: tab seat, plate seat and ledge are vertical walls in this orientation; the bends carry bending in the layer plane, so no bend is loaded across layer lines
+INFO  FRAMING colour (left, -9) [M12]: closed fixed tip v 0.74 h -0.54 range 115 mm
+INFO  FRAMING colour (left, -9) [M12]: closed moving tip v 0.68 h -0.36 range 118 mm
+INFO  FRAMING colour (left, -9) [M12]: closed grasp gap v 0.71 h -0.44 range 116 mm
+INFO  FRAMING colour (left, -9) [M12]: moving tip in frame (margin ≥ 0.05) and unoccluded from 0 to 99°
+INFO  FRAMING right IR (+9): closed fixed tip v 0.74 h -0.73 range 125 mm
+INFO  FRAMING right IR (+9): closed moving tip v 0.68 h -0.53 range 125 mm
+INFO  FRAMING right IR (+9): closed grasp gap v 0.71 h -0.63 range 124 mm
+INFO  FRAMING right IR (+9): moving tip in frame (margin ≥ 0.05) and unoccluded from 0 to 109°
+PASS  FRAMING colour imager: closed fixed tip, moving tip and grasp gap in frame (margin ≥ 0.05) and unoccluded
+PASS  FRAMING colour imager: closed pinch 0.68-0.74 down the image (R2 requirement: lower third, 0.667-0.85)
+PASS  FRAMING colour imager: grasp gap at h -0.44 (|h| ≤ 0.45 of the half-width)
+PASS  FRAMING colour imager: moving tip in frame to 99° (target 95°; WO-015 mount: 43°)
+PASS  FRAMING: closed pinch range 115 mm ≥ 70 (D405 minimum depth)
+INFO  FRAMING: 68% of the image height lies above the pinch (operator target ~70 % table view ahead)
+INFO  FRAMING: 96 % gripper (≈128° from the 1314..2836 calibration, [M13]) moving tip on the colour imager: h +1.74 v 1.14 (in frame needs |h| ≤ 0.95) -> OUT OF frame; not reachable with the pinch in the lower third from any feasible pose (study/)
+INFO  ESTIMATE structure: camera 64 g (58 g +10 %) + 10 g plug/cable share; CG (R3) [-11.0, -28.6, 44.6]; lever from the wrist screws 53.7 mm; E 1800 MPa, G 652 MPa
+INFO  ESTIMATE 1 g along Z (gravity, arm horizontal): optical-axis rotation 0.044°; peak stress 0.46 MPa in-layer, 0.00 MPa on the layer bond
+INFO  ESTIMATE 1 g along Y (gravity, arm pointing down): optical-axis rotation 0.139°; peak stress 0.54 MPa in-layer, 0.25 MPa on the layer bond
+INFO  ESTIMATE 1 g along X (gravity, wrist rolled 90°): optical-axis rotation 0.099°; peak stress 0.38 MPa in-layer, 0.35 MPa on the layer bond
+PASS  ESTIMATE stiffness: worst optical-axis sag change at 1 g 0.139° (≤ 0.15° ≈ 0.25 mm at the 92 mm tip range)
+PASS  ESTIMATE strength at 5 g: 2.71 MPa in-layer (≤ 11.2), 1.76 MPa on the layer bond (≤ 5.0); ÷4 margin
+PASS  ESTIMATE wrist screw tension at 5 g, tab pivoting on its Y=+8 edge: 10.8 N per screw (M3 into a captive steel nut, PETG head bearing ~300 N; ÷4 margin)
+PASS  ESTIMATE wrist screw tension at 5 g, tab pivoting on its Y=-15 edge: 5.4 N per screw (M3 into a captive steel nut, PETG head bearing ~300 N; ÷4 margin)
+INFO  original white mount: carried a ~10 g PCB camera on a ~3 mm strip (photos; not measured). This strip is 5.0 mm thick and 32 mm wide at the bends for a 64 g camera.
+INFO  MOMENT wrist_flex: WO-015 63.8 N·mm (lever 77.1 mm, 84 g) -> R2 51.4 N·mm (lever 56.5 mm, 93 g): -12.4 N·mm (-19%); worst over wrist roll 78.7 -> 79.1 N·mm
+INFO  MOMENT shoulder_lift: WO-015 223.9 N·mm (lever 270.5 mm, 84 g) -> R2 221.9 N·mm (lever 244.0 mm, 93 g): -2.0 N·mm (-1%); worst over wrist roll 245.2 -> 260.1 N·mm
+INFO  MOMENT: R2 bracket ~18.9 g estimated from volume (14.84 cm³) at the WO-015 slice fill ratio; payload CG [5.9, -7.8, 32.0] -> [-11.7, -28.7, 41.6] (R3); joint axes are parallel to R3 Z, so the lever is the XY distance to each axis (arm pose 0, roll 0)
+
+46 PASS, 1 FAIL

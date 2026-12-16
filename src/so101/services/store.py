@@ -319,10 +319,20 @@ class ControlStore:
             "detail": detail or {},
         }
 
-    def list_events(self, limit: int = 100, after_id: int | None = None) -> list[dict[str, Any]]:
+    def list_events(
+        self, limit: int = 100, after_id: int | None = None, *, before_id: int | None = None
+    ) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 500))
-        where = "WHERE id > ?" if after_id is not None else ""
-        params: tuple[Any, ...] = (after_id, limit) if after_id is not None else (limit,)
+        filters = []
+        params = []
+        if after_id is not None:
+            filters.append("id > ?")
+            params.append(after_id)
+        if before_id is not None:
+            filters.append("id < ?")
+            params.append(before_id)
+        where = "WHERE " + " AND ".join(filters) if filters else ""
+        params.append(limit)
         query = f"""
             SELECT id, created_at, type, level, source, message, detail_json
             FROM events {where} ORDER BY id DESC LIMIT ?

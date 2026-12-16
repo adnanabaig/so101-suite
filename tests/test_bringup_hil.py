@@ -188,7 +188,8 @@ def test_catalog_instructions_are_runnable_and_use_mechanical_catches() -> None:
 
     gate3 = instructions("gate3-install")
     assert "Suite UI" in gate3 and "server's teleop route" in gate3
-    assert "Do not run `so101 teleop` while the server is running" in gate3
+    assert "Do not substitute `so101 teleop`" in gate3
+    assert "real standalone motion is disabled" in gate3
     assert "HTTP 200" in gate3 and "terminal fault" in gate3
     assert "deliberately reset" in gate3 and "no motion" in gate3
 
@@ -1151,7 +1152,14 @@ def test_a_finalized_run_is_immutable(service: hil.HilService) -> None:
 
 def test_pre_fix_open_run_requires_current_stop_probe_and_reattestation(
     service: hil.HilService,
+    client: FakeClient,
 ) -> None:
+    client.status_at = lambda _: {
+        "stop_state": "none",
+        "torque_state": "off",
+        "halt": None,
+        "collapse": None,
+    }
     run = start(service, "stop-halt")
     first = service.probe(run.run_id, "stop-halt")
     assert first.status == "fail"

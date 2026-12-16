@@ -20,8 +20,8 @@ from so101.bringup.buses import (
     synthetic_calibration_for,
 )
 from so101.bringup.lerobot_surface import LeRobotSurface
-from so101.bringup.ownership import BusLock, ServerProbe, bus_lock_path
-from so101.bringup.schemas import ARMS, CheckResult
+from so101.bringup.ownership import BusLock, DeviceBusLock, ServerProbe, bus_lock_path
+from so101.bringup.schemas import ARMS, ArmName, CheckResult
 from so101.bringup.serial_ports import PYSERIAL_REMEDIATION, PortListing, SerialPortInfo
 from so101.config import Settings, get_settings
 from so101.hardware import lerobot_paths
@@ -1096,11 +1096,13 @@ def _r(
     *,
     check_id: str = "x",
     key: str | None = None,
+    arm: ArmName | None = None,
 ) -> CheckResult:
     return CheckResult(
         id=check_id,
         key=key or check_id,
         title=check_id,
+        arm=arm,
         status=status,
         message="",
         blocking=blocking,
@@ -1143,7 +1145,7 @@ def test_report_labels_and_readiness(settings: Settings) -> None:
     real = pf.build_report(
         real_ctx,
         [
-            _r("pass", check_id="rest_pose", key="rest_pose.follower"),
+            _r("pass", check_id="rest_pose", key="rest_pose.follower", arm="follower"),
             _r("warn"),
         ],
     )
@@ -1273,18 +1275,38 @@ def test_cli_refuses_the_bus_while_another_program_answers(settings: Settings) -
     assert report.exit_code == pf.EXIT_INCOMPLETE
 
 
-def test_cli_refuses_the_bus_while_another_command_holds_the_lock(settings: Settings) -> None:
-    with BusLock(bus_lock_path(settings), purpose="so101 rest-pose record"):
+def test_cli_refuses_the_bus_while_another_command_holds_the_lock(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    follower = tmp_path / "follower"
+    leader = tmp_path / "leader"
+    follower.touch()
+    leader.touch()
+    real = real_settings(
+        monkeypatch, SO101_FOLLOWER_PORT=str(follower), SO101_LEADER_PORT=str(leader)
+    )
+    _write_real_calibrations(real)
+
+    def unexpected_open(port: str) -> FakeFeetechBus:
+        pytest.fail(f"Preflight tried to open locked port {port}")
+
+    with DeviceBusLock(real, purpose="so101 rest-pose record"):
         report = pf.run_cli_preflight(
-            settings,
+            real,
             server_probe=no_server,
+            port_inspector=usable_port,
+            bus_opener=unexpected_open,
             lerobot_prober=ok_surface,
+            camera_prober=lambda ids: [pf.CameraProbe(camera=i, ok=True, mean=80.0) for i in ids],
+            environ={},
             sleep=no_sleep,
             write_report=False,
         )
     assert report.bus_access == "refused"
     assert "so101 rest-pose record" in report.bus_access_detail
-    assert report.exit_code == pf.EXIT_INCOMPLETE
+    assert report.exit_code == pf.EXIT_INCOMPLETE, [
+        (check.key, check.message) for check in report.checks if check.status == "fail"
+    ]
 
 
 def _write_real_calibrations(settings: Settings) -> None:

@@ -242,6 +242,14 @@ def test_modern_lerobot_adapter_preserves_order_and_units(monkeypatch):
         def write(self, register, motor, value):
             self.writes.append((register, motor, value))
 
+        def sync_write(self, register, value, *, normalize):
+            assert register == "Torque_Enable" and not normalize
+            self.torque = bool(value)
+
+        def read(self, register, motor, *, normalize, num_retry):
+            assert register == "Torque_Enable" and motor in self.motors and not normalize
+            return int(self.torque)
+
         def enable_torque(self):
             self.torque = True
 
@@ -315,6 +323,14 @@ def test_pinned_leader_shape_connects_without_cameras_attribute(monkeypatch):
 
         def write(self, *_args):
             pass
+
+        def sync_write(self, register, value, *, normalize):
+            assert register == "Torque_Enable" and not normalize
+            self.torque = bool(value)
+
+        def read(self, register, motor, *, normalize, num_retry):
+            assert register == "Torque_Enable" and motor in self.motors and not normalize
+            return int(self.torque)
 
         def disable_torque(self):
             self.torque = False
@@ -453,7 +469,7 @@ def test_real_calibration_delegates_to_lerobot_format(monkeypatch):
     bus = FeetechBus("/dev/fake", 1_000_000, "follower")
     calls = []
 
-    def calibrate_timed(seconds, progress=None, cancel_event=None):
+    def calibrate_timed(seconds, progress=None, cancel_event=None, telemetry=None, joint=None):
         calls.append(seconds)
         return {
             joint: ((0.0, 100.0) if joint == "gripper" else (-45.0, 45.0)) for joint in JOINT_NAMES

@@ -344,3 +344,12 @@ def test_the_spec_module_imports_only_the_standard_library() -> None:
         for alias in node.names
     }
     assert imported <= {"__future__", "re", "collections", "dataclasses", "typing"}
+
+
+def test_relay_depth_is_off_by_default_and_names_only_realsense_relays():
+    assert Settings(_env_file=None).relay_depth_names == frozenset()
+    settings = Settings(_env_file=None, relay_depth=" d405 , realsense")
+    assert settings.relay_depth == "d405,realsense"
+    assert settings.relay_depth_names == {"d405", "realsense"}
+    with pytest.raises(ValueError, match="unknown depth relays"):
+        Settings(_env_file=None, relay_depth="obsbot")

@@ -11,7 +11,7 @@ import time
 from .. import JOINT_NAMES
 from ..config import get_settings
 from ..logging import get_logger
-from .motors import MockBus, MotorBus, make_bus
+from .motors import FeetechBus, MockBus, MotorBus, make_bus
 
 log = get_logger(__name__)
 
@@ -28,6 +28,8 @@ class SO101Leader:
             self.bus.connect()
             # Leader is back-driven by hand: no torque.
             self.bus.set_torque(False)
+            if isinstance(self.bus, FeetechBus):
+                self.bus.check_motion_supply()
         except BaseException:
             try:
                 self.bus.disconnect()

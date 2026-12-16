@@ -9,7 +9,7 @@ case "$1" in
         shift
         exec "$suite_root/.venv/bin/python" -I "$suite_root/scripts/suite_session.py" "$@"
         ;;
-    up|restart|status|down)
+    up|restart|status|down|camanalyze)
         exec "$suite_root/services" "$@"
         ;;
     *)

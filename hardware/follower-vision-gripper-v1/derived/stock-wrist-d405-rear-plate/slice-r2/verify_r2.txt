@@ -1,0 +1,11 @@
+features {'Custom': 3602, 'Support': 40252, 'Outer wall': 308287, 'Inner wall': 994674, 'Gap infill': 43474, 'Bottom surface': 19746, 'Overhang wall': 1933, 'Internal solid infill': 332131, 'Bridge': 25545, 'Sparse infill': 139295, 'Floating vertical shell': 15647, 'Top surface': 41033}
+[driver y=-4.05] support min distance to axis (inst z -8..70): 14.99 mm; count r<4.1: 0
+   any extrusion (any feature) within r<2.9 of axis: 0  features []
+   Overhang wall within r<4.6: n=4 bedZ 30.8-30.8 inst z -1.6--1.6 min r 3.18
+   Bridge within r<4.6: n=228 bedZ 0.4-31.0 inst z -2.8-43.7 min r 3.06
+[driver y=+4.05] support min distance to axis (inst z -8..70): 14.98 mm; count r<4.1: 0
+   any extrusion (any feature) within r<2.9 of axis: 0  features []
+[camera slot y=-10] support pts inside slot/head path: 0; other extrusion inside: 0
+[camera slot y=+10] support pts inside slot/head path: 0; other extrusion inside: 0
+[wrist head/shank y=-4.05] support pts r<3.5 below z=0.5: 0
+[wrist head/shank y=+4.05] support pts r<3.5 below z=0.5: 0

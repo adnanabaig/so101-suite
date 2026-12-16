@@ -119,6 +119,8 @@ class SO101Follower:
     def connect(self, *, enable_torque: bool = True) -> None:
         try:
             self.bus.connect()
+            if enable_torque and isinstance(self.bus, FeetechBus):
+                self.bus.check_motion_supply()
             # Seed the limiter from the measured arm pose before accepting a
             # command. This prevents the first teleop/policy frame from jumping
             # from an implicit zero reference.
@@ -147,6 +149,8 @@ class SO101Follower:
     def enable_torque(self) -> dict[str, float]:
         if self.guard.estopped:
             raise SafetyViolation("E-STOP engaged; refusing to enable follower torque")
+        if isinstance(self.bus, FeetechBus):
+            self.bus.check_motion_supply()
         measured = self.bus.read_positions()
         self.guard.seed(measured)
         self._warn_if_outside_envelope()

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { installFakeBackend, installFakeWebSocket, settle, Shell, type FakeBackend } from "../test/harness";
+import { advance, fakeShellTimers, installFakeBackend, installFakeWebSocket, settle, Shell, type FakeBackend } from "../test/harness";
 import { routeLabel } from "./navigation";
 import { useToast } from "./ui/Toast";
 import BackendBadge from "./safety/BackendBadge";
@@ -13,6 +13,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -36,7 +37,8 @@ describe("Layout navigation drawer (F22, F27)", () => {
     expect(links[0]).toHaveAttribute("href", "/operate");
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(navigation.parentElement).toHaveClass("w-20");
-    expect(screen.getByRole("main")).toHaveClass("lg:overflow-hidden", "lg:min-h-0");
+    // SoTeleop is one fixed screen at every width: the page never scrolls.
+    expect(screen.getByRole("main")).toHaveClass("overflow-hidden", "min-h-0");
     for (const link of links) {
       expect(link).toHaveAttribute("title", link.textContent);
       expect(link.querySelector("span")).toHaveClass("sr-only");
@@ -50,30 +52,63 @@ describe("Layout navigation drawer (F22, F27)", () => {
     expect(screen.queryByTestId("connection-indicator")).not.toBeInTheDocument();
     const stops = screen.getByRole("banner", { name: "Global robot stops" });
     expect(stops).toHaveClass("fixed", "right-3", "top-3");
-    expect(within(stops).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Error log", "Halt", "E-stop"]);
+    // The readiness check sits beside Halt, before the stops.
+    const labels = within(stops).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(labels.slice(1)).toEqual(["Halt", "E-stop"]);
+    expect(labels[0]).toMatch(/^Readiness: /);
   });
 
-  test("orchestrator lights and bounded service diagnostics share the preflight panel", async () => {
+  test("the error banner shows only active errors and disappears when they clear", async () => {
+    fakeShellTimers();
+    backend.statusExtra = { backend: "real", mock: false, torque_state: "off" };
+    const fault = {
+      id: "motors.leader", code: "motor_communication_fault", title: "Leader motors",
+      message: "No leader motor answered", critical: true, recovery: "recoverable",
+      remediation: "Check the leader motor supply.",
+    };
+    let active = true;
+    backend.route("GET", "/api/orchestrator/status", () => Response.json({
+      services: [], preflight: null, faults: active ? [fault] : [], teleop_ready: !active,
+    }));
+    render(<Shell path="/operate"><p>page</p></Shell>);
+    await advance(50);
+    const stops = within(screen.getByRole("banner", { name: "Global robot stops" }));
+    const button = stops.getByRole("button", { name: "Errors, 1 active" });
+    fireEvent.click(button);
+    const log = within(screen.getByRole("region", { name: "Error log" }));
+    expect(log.getByText("No leader motor answered")).toBeVisible();
+    expect(log.getByText("Blocks teleop · Recoverable")).toBeVisible();
+    expect(backend.callsTo("/api/events")).toHaveLength(0);
+    expect(backend.callsTo("/api/preflight", "POST")).toHaveLength(0);
+    active = false;
+    await advance(2100);
+    expect(stops.queryByRole("button", { name: /Errors/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Error log" })).not.toBeInTheDocument();
+  });
+
+  test("the error log shows manual recovery and service journal context", async () => {
     backend.statusExtra = { backend: "real", mock: false, torque_state: "off" };
     backend.route("GET", "/api/orchestrator/status", () => Response.json({
-      services: [
-        { id: "so101-motor.service", label: "Motor API", state: "ready", detail: "Robot API responding", journal: [] },
-        { id: "so101-foxglove.service", label: "Foxglove", state: "offline", detail: "Service exited", code: "service_failed", journal: ["Worker exited with status 1"] },
-      ],
-      preflight: { overall: "fail", created_at: "2026-12-09T05:20:00Z", checks: [{
-        id: "serial_ports", key: "serial_ports", title: "Serial ports", status: "fail", message: "Follower USB absent",
-      }] },
+      services: [{
+        id: "so101-thor-wrist.service", label: "Wrist camera", state: "offline",
+        detail: "Service exited", journal: ["Worker exited with status 1"],
+      }],
+      preflight: null, teleop_ready: false,
+      faults: [{
+        id: "so101-thor-wrist.service", code: "service_failed", title: "Wrist camera",
+        message: "Service exited", critical: true, recovery: "non_recoverable",
+        remediation: "Restart the affected service once the rig is safe.",
+      }],
     }));
     await renderShell("/operate");
-    fireEvent.click(screen.getByRole("button", { name: "Error log" }));
+    const button = screen.getByRole("button", { name: "Errors, 1 active" });
+    fireEvent.click(button);
     const log = within(screen.getByRole("region", { name: "Error log" }));
-    expect(log.getByRole("list", { name: "Service status" })).toHaveTextContent("Motor API · ready");
-    expect(log.getByText("service_failed")).toBeInTheDocument();
-    fireEvent.click(log.getByText("Journal · so101-foxglove.service"));
+    expect(log.getByText("Blocks teleop · Manual recovery required")).toBeVisible();
+    fireEvent.click(log.getByText("Service journal"));
     expect(log.getByText("Worker exited with status 1")).toBeVisible();
-    expect(log.getByText("Follower USB absent")).toBeInTheDocument();
-    expect(log.getByRole("button", { name: "Run preflight" })).toBeInTheDocument();
-    expect(backend.callsTo("/api/preflight")).toHaveLength(0);
+    fireEvent.click(log.getByRole("button", { name: "Close error log" }));
+    expect(button).toHaveFocus();
   });
 
   test("opening the drawer makes the page inert but never the stops", async () => {

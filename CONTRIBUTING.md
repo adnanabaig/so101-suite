@@ -34,9 +34,18 @@ hardware diagnostic or HIL step.
 
 ## `make ci` is the CI workflow
 
-Each job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs one make
-target, so `make ci` runs the same steps locally. It runs the jobs in order and
-stops at the first failure.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests,
+pushes to the configured branches, and Mondays at 12:23 UTC on the default
+branch. It can also be run manually from Actions. `make ci` runs the same
+checks locally in order and stops at the first failure. Hosted CI reports
+backend test, coverage, and Thor failures even when lint fails, provided the
+backend dependencies installed successfully.
+
+During development, run the smallest test set that exercises the change. Use
+the full gate on the exact release candidate once the focused checks pass.
+When pytest writes a fresh coverage report, `make coverage` checks the floors
+even if a test failed, so one run shows both problems. A failed test or floor
+still fails the job.
 
 | CI job | Local target | What it runs |
 | --- | --- | --- |

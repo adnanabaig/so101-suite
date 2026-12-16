@@ -199,6 +199,8 @@ class RobotStatus(BaseModel):
     # fields; stop_state describes only a Halt's hold or a Collapse descent.
     torque_state: TorqueStateName = "off"
     stop_state: StopStateName = "none"
+    # A Home finished at rest with torque off confirmed; cleared by powered motion.
+    home_ready: bool = False
     halt: HaltInfo | None = None
     collapse: CollapseInfo | None = None
     supervision: SupervisionInfo | None = None
@@ -258,6 +260,8 @@ class Telemetry(BaseModel):
     # Design doc §5 "Visibility": every frame carries the stop state.
     torque_state: TorqueStateName = "off"
     stop_state: StopStateName = "none"
+    # A Home finished at rest with torque off confirmed; cleared by powered motion.
+    home_ready: bool = False
     halt: HaltInfo | None = None
     collapse: CollapseInfo | None = None
     # Servo health in brief (docs/bring-up.md "Servo health monitor").
@@ -322,6 +326,7 @@ class CalibrationHistory(BaseModel):
 class TeleopRequest(RequestModel):
     fps: int = 30
     operator_id: str = Field(min_length=1, max_length=128)
+    review_before_recording: bool = False
 
 
 # --- recording ---------------------------------------------------------
@@ -554,6 +559,12 @@ class RolloutRequest(RequestModel):
     operator_id: str = Field(min_length=1, max_length=128)
     # Language instruction for VLA policies; None uses the training task (B6).
     task: str | None = Field(None, max_length=1000)
+    runner: Literal["auto", "gpu", "cpu"] = "auto"
+    max_seconds: float = Field(35.0, gt=0, le=300, allow_inf_nan=False)
+    max_step_deg: float = Field(3.5, gt=0, le=15, allow_inf_nan=False)
+    n_action_steps: int | None = Field(None, ge=1, le=200)
+    first_chunk_steps: int | None = Field(None, ge=1, le=200)
+    temporal_ensemble_coeff: float | None = Field(None, gt=0, le=1, allow_inf_nan=False)
 
 
 class StartEvalRequest(RequestModel):
@@ -566,6 +577,16 @@ class StartEvalRequest(RequestModel):
     # data-B6: language instruction for VLA policies. None or blank means the
     # checkpoint's training task; a language policy with neither is refused.
     task: str | None = Field(None, max_length=1000)
+    # "cpu": the server's rollout loop. "gpu": each trial runs in the CUDA
+    # training environment through scripts/gpu_rollout_client.py, a client of
+    # this server's control lease (needs SO101_GPU_EVAL_PYTHON).
+    runner: Literal["cpu", "gpu"] = "cpu"
+    # GPU runner only. None keeps the checkpoint's chunk horizon.
+    n_action_steps: int | None = Field(None, ge=1, le=1000)
+    # GPU runner, ACT only: live temporal ensembling; None disables it.
+    temporal_ensemble_coeff: float | None = Field(None, gt=0, le=1, allow_inf_nan=False)
+    # GPU runner: the client's per-tick joint slew cap, on top of SafetyGuard.
+    max_step_deg: float = Field(6.0, gt=0, le=6.0, allow_inf_nan=False)
 
 
 class EvalScoreRequest(RequestModel):
@@ -573,6 +594,8 @@ class EvalScoreRequest(RequestModel):
 
     operator_id: str = Field(min_length=1, max_length=128)
     success: bool
+    # Optional failure mode for a failed trial ("missed grasp", "dropped", ...).
+    failure_mode: str | None = Field(None, max_length=200)
 
 
 class EvalContinueRequest(RequestModel):
@@ -598,6 +621,9 @@ class EvalState(BaseModel):
     task: str | None = None
     fps: int | None = None
     error: str = ""  # why the session aborted or failed, or the report write failed
+    runner: str = "cpu"
+    # GPU runner: True when SO101_GPU_EVAL_PYTHON is set, so the page can offer it.
+    gpu_available: bool = False
 
 
 class Ack(BaseModel):

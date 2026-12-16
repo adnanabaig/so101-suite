@@ -571,6 +571,127 @@ def test_confirmed_device_scope_is_not_retired_when_global_clear_fails(
     assert manager._energized_recovery is True
 
 
+def test_failed_runtime_recovery_write_preserves_fault_and_cuts_before_audit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manager = get_manager()
+    calls = []
+
+    def write_intent(message, devices):
+        calls.append("intent")
+        assert message == "write failed"
+        assert devices == {"follower", "leader"}
+        return OSError("journal unavailable")
+
+    def cut(reason, *, include_leader):
+        calls.append("cut")
+        assert reason == "runtime I/O"
+        assert include_leader
+        assert "journal unavailable" in str(manager._fault)
+        return False
+
+    def record(message, *, source):
+        calls.append("audit")
+        assert source == "test I/O"
+        assert "host-global energized intent is unsaved" in message
+
+    monkeypatch.setattr(manager, "_write_global_recovery_intent", write_intent)
+    monkeypatch.setattr(manager, "_cut_torque", cut)
+    monkeypatch.setattr(manager, "_record_fault", record)
+
+    assert (
+        manager._fail_closed_runtime_io(
+            "write failed",
+            source="test I/O",
+            cut_reason="runtime I/O",
+            include_leader=True,
+            torque_unconfirmed=True,
+        )
+        is False
+    )
+    assert calls == ["intent", "cut", "audit"]
+
+
+def test_failed_global_intent_clear_keeps_recovery_latched(monkeypatch: pytest.MonkeyPatch) -> None:
+    manager = get_manager()
+    manager._global_energized_recovery = True
+    events = []
+
+    def clear(*args, **kwargs):
+        assert kwargs["device_name"] == "leader"
+        raise OSError("journal unavailable")
+
+    monkeypatch.setattr(robot_manager_module.bus_ownership, "clear_global_energized_intent", clear)
+    monkeypatch.setattr(manager, "_event", lambda kind, *args, **kwargs: events.append(kind))
+    assert not manager._clear_global_energized_recovery("test", devices={"leader"})
+    assert manager._global_energized_recovery
+    assert manager._global_intent_unsaved_devices == {"leader"}
+    assert events == ["safety.global_energized_clear_failed"]
+
+
+def test_recovery_changed_during_confirmation_is_not_retired(monkeypatch: pytest.MonkeyPatch):
+    manager = get_manager()
+    with manager._lock:
+        manager._add_recovery_devices_locked({"follower"})
+        manager._energized_recovery = True
+
+    def clear(*args, **kwargs):
+        with manager._lock:
+            manager._add_recovery_devices_locked({"leader"})
+            manager._recovery_epoch += 1
+        return True
+
+    monkeypatch.setattr(manager, "_clear_global_energized_recovery", clear)
+    assert not manager._retire_confirmed_recovery_devices({"follower"}, "old confirmation")
+    assert manager._recovery_devices == {"follower", "leader"}
+    assert manager._energized_recovery
+
+
+@pytest.mark.parametrize("latch_failure", [False, True])
+def test_confirmed_torque_cut_with_uncleared_journal_remains_unconfirmed(
+    monkeypatch: pytest.MonkeyPatch, latch_failure: bool
+) -> None:
+    manager = get_manager()
+    follower = manager.follower()
+    follower.connect()
+    with manager._lock:
+        manager._add_recovery_devices_locked({"follower"})
+    monkeypatch.setattr(manager, "_clear_global_energized_recovery", lambda *a, **k: False)
+
+    assert not manager._cut_torque_pass("injected journal failure", latch_failure=latch_failure)
+    assert follower.torque_state == "off"
+    assert not follower.connected
+    assert manager._torque_unconfirmed
+    assert manager._recovery_devices == {"follower"}
+    saved = manager.store.load_latches()
+    assert saved is not None and saved["torque_unconfirmed"]
+
+
+def test_stop_releases_failed_recorder_and_audits_preservation_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manager = get_manager()
+    events = []
+
+    class Recorder:
+        def abort(self, reason):
+            assert reason == "control loop stopped before episode save"
+            raise OSError("storage unavailable")
+
+    monkeypatch.setattr(manager, "_recorder", Recorder())
+    monkeypatch.setattr(manager, "_episode_active", True)
+    monkeypatch.setattr(
+        manager, "_event", lambda kind, message, **kwargs: events.append((kind, message))
+    )
+
+    assert manager._stop_loop()
+    assert not manager._episode_active
+    assert manager._recorder is None
+    [(kind, message)] = events
+    assert kind == "recording.incomplete_preserve_failed"
+    assert "storage unavailable" in message
+
+
 @pytest.mark.parametrize("backend", ["mock", "sim"])
 def test_rehearsal_manager_never_writes_global_hardware_intent(
     backend: str,

@@ -125,6 +125,11 @@ class FakeServoBus:
                 if not (int(values) == 0 and motor in self.stuck_torque_on):
                     self.torque[motor] = int(values)
 
+    def sync_read(self, register, motors, *, normalize, num_retry):
+        self._require_port()
+        assert register == "Present_Voltage"
+        return {motor: 74 for motor in motors if motor not in self.silent}
+
     def enable_torque(self, motors: str | list[str] | None = None, num_retry: int = 0) -> None:
         for motor in self._motor_list(motors):
             self.write("Torque_Enable", motor, 1, num_retry=num_retry)
@@ -255,6 +260,41 @@ def test_endpoint_replacement_during_driver_open_closes_unconfirmed(
 
 
 # --- finding 1: torque-off reaches every motor ---------------------------------------
+
+
+@pytest.mark.parametrize("bad_read", [None, 0, 25, 180])
+def test_motion_supply_requires_each_motor_in_range(monkeypatch, bad_read):
+    servos = FakeServoBus()
+    bus = _feetech(monkeypatch, servos)
+    bus.connect()
+    if bad_read is None:
+        servos.silent.add("gripper")
+    else:
+        monkeypatch.setattr(
+            servos,
+            "sync_read",
+            lambda register, names, **kwargs: {
+                **dict.fromkeys(names, 74),
+                "gripper": bad_read,
+            },
+        )
+    with pytest.raises(HardwareUnavailableError, match="gripper"):
+        bus.check_motion_supply()
+    assert bus.torque_state == "off"
+
+
+def test_follower_checks_live_supply_before_enabling_torque(monkeypatch):
+    servos = FakeServoBus()
+    bus = _feetech(monkeypatch, servos)
+    bus.connect()
+    follower = SO101Follower()
+    follower.bus = bus
+    servos.silent.add("gripper")
+
+    with pytest.raises(HardwareUnavailableError, match="gripper"):
+        follower.enable_torque()
+
+    assert set(servos.torque.values()) == {0}
 
 
 def test_torque_off_reaches_the_motors_after_a_silent_one(monkeypatch: pytest.MonkeyPatch):

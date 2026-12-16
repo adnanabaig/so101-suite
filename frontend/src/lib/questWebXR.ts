@@ -86,6 +86,40 @@ export interface QuestXRHandFrame {
   primaryHand: QuestXRHandSample;
 }
 
+export interface QuestXRControllerSample {
+  handedness: XRHandedness;
+  position: QuestXRVector3 | null;
+  orientation: QuestXRQuaternion | null;
+  tracking: "tracked" | "inferred" | "unavailable";
+  buttons: number[];
+  axes: number[];
+}
+
+export function sampleQuestControllers(
+  frame: XRFrame,
+  referenceSpace: XRReferenceSpace,
+): QuestXRControllerSample[] {
+  const controllers: QuestXRControllerSample[] = [];
+  for (const source of frame.session.inputSources) {
+    if (source.hand || source.targetRayMode !== "tracked-pointer" || !source.gamepad) continue;
+    const pose = source.gripSpace ? frame.getPose(source.gripSpace, referenceSpace) : null;
+    const position = pose?.transform.position;
+    const orientation = pose?.transform.orientation;
+    const valid = position && orientation &&
+      [position.x, position.y, position.z, orientation.x, orientation.y, orientation.z, orientation.w]
+        .every(Number.isFinite);
+    controllers.push({
+      handedness: source.handedness,
+      position: valid ? { x: position.x, y: position.y, z: position.z } : null,
+      orientation: valid ? { x: orientation.x, y: orientation.y, z: orientation.z, w: orientation.w } : null,
+      tracking: valid ? (pose?.emulatedPosition ? "inferred" : "tracked") : "unavailable",
+      buttons: Array.from(source.gamepad.buttons, (button) => button.value),
+      axes: Array.from(source.gamepad.axes),
+    });
+  }
+  return controllers;
+}
+
 export interface QuestXRProbe {
   secureContext: boolean;
   apiAvailable: boolean;
@@ -114,6 +148,7 @@ export interface QuestWebXRCallbacks {
   onStatus: (status: QuestXRSessionStatus) => void;
   /** Null is emitted immediately when no hand pose is available. */
   onHands: (frame: QuestXRHandFrame | null) => void;
+  onControllers?: (samples: QuestXRControllerSample[]) => void;
 }
 
 const INITIAL_STATUS: QuestXRSessionStatus = {
@@ -510,7 +545,7 @@ async function requestBestReferenceSpace(
 
 /**
  * Owns one immersive session and every resource attached to it. This controller
- * intentionally exposes hand pose preview only; it never acquires a robot lease
+ * exposes hand and controller previews and never acquires a robot lease
  * and never calls a motion endpoint.
  */
 export class QuestWebXRSession {
@@ -523,6 +558,7 @@ export class QuestWebXRSession {
   private frameRequest: number | null = null;
   private latestFrame: QuestXRHandFrame | null = null;
   private lastSampleEmitAt = 0;
+  private lastControllerEmitAt: number | null = null;
   private hadTracking = false;
   private disposed = false;
   /**
@@ -564,9 +600,13 @@ export class QuestWebXRSession {
     const visibility = this.session?.visibilityState ?? null;
     this.updateStatus({ visibility });
     if (visibility !== "visible") this.clearTrackedHands();
+    if (visibility !== "visible") this.clearTrackedControllers();
   };
 
   private readonly onInputSourcesChange = (event: XRInputSourcesChangeEvent) => {
+    if (event.removed.some((source) => !source.hand && source.gamepad)) {
+      this.clearTrackedControllers();
+    }
     // A removed hand must not leave its last pose on screen or in latestFrame
     // (which recenter reads). Hands still present come back on the next frame.
     if (
@@ -585,6 +625,7 @@ export class QuestWebXRSession {
    */
   private readonly onReferenceReset = () => {
     this.clearTrackedHands();
+    this.clearTrackedControllers();
     this.updateStatus({
       calibration: null,
       message:
@@ -696,7 +737,17 @@ export class QuestWebXRSession {
       if (session.visibilityState !== "visible") {
         renderer.render(frame, referenceSpace, layer, [], this.status.calibration);
         if (this.hadTracking) this.clearTrackedHands();
+        this.clearTrackedControllers();
         return;
+      }
+      if (this.callbacks.onControllers && (this.lastControllerEmitAt === null || time - this.lastControllerEmitAt >= 50)) {
+        const samples = sampleQuestControllers(frame, referenceSpace);
+        if (samples.length) {
+          this.lastControllerEmitAt = time;
+          this.callbacks.onControllers(samples);
+        } else {
+          this.clearTrackedControllers();
+        }
       }
       const hands = extractHands(frame, referenceSpace, this.status.calibration);
       renderer.render(
@@ -726,6 +777,12 @@ export class QuestWebXRSession {
     this.hadTracking = false;
     this.lastSampleEmitAt = 0;
     if (!this.disposed) this.callbacks.onHands(null);
+  }
+
+  private clearTrackedControllers(): void {
+    if (this.lastControllerEmitAt === null) return;
+    this.lastControllerEmitAt = null;
+    if (!this.disposed) this.callbacks.onControllers?.([]);
   }
 
   recenterPreview(): boolean {
@@ -795,6 +852,7 @@ export class QuestWebXRSession {
     this.canvas.width = 1;
     this.canvas.height = 1;
     this.clearTrackedHands();
+    this.clearTrackedControllers();
     this.updateStatus({
       ...INITIAL_STATUS,
       phase,

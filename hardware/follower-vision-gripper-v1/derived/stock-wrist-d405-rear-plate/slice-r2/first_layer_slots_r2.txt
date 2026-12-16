@@ -1,0 +1,8 @@
+slot y=-10 bedZ 0.2: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.392 mm
+slot y=-10 bedZ 0.4: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.202 mm
+slot y=-10 bedZ 1.0: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.202 mm
+slot y=-10 bedZ 4.8: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.202 mm
+slot y=+10 bedZ 0.2: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.392 mm
+slot y=+10 bedZ 0.4: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.202 mm
+slot y=+10 bedZ 1.0: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.202 mm
+slot y=+10 bedZ 4.8: nominal opening 4.80x3.40 (bed XY bbox); extrusion centerlines inside nominal opening: 0; nearest centerline to nominal edge 0.202 mm

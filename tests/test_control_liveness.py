@@ -175,10 +175,10 @@ def _frame(cam: str, age_s: float = 0.0) -> None:
     manager = get_manager()
     with manager._lock:
         manager._frames = {cam: np.full((8, 8, 3), 120, dtype=np.uint8)}
-        manager._frame_times = {cam: time.monotonic() - age_s}
+        manager._frame_times = {cam: manager._clock() - age_s}
 
 
-def test_c10_a_fresh_frame_is_one_uncached_image(client: TestClient):
+def test_c10_a_fresh_frame_is_one_uncached_image(client: TestClient, manager_clock):
     _frame("wrist")
 
     response = client.get("/api/video/snapshot", params={"cam": "wrist"})
@@ -190,7 +190,7 @@ def test_c10_a_fresh_frame_is_one_uncached_image(client: TestClient):
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_c10_jpeg_whenever_an_encoder_is_installed(client: TestClient):
+def test_c10_jpeg_whenever_an_encoder_is_installed(client: TestClient, manager_clock):
     if not any(_importable(name) for name in ("cv2", "PIL")):
         pytest.skip("no JPEG encoder installed; the dependency-free fallback is PNG")
     _frame("wrist")
@@ -201,7 +201,7 @@ def test_c10_jpeg_whenever_an_encoder_is_installed(client: TestClient):
 
 
 @pytest.mark.parametrize("cam, age_s", [("wrist", 2.0), ("missing", 0.0)])
-def test_c10_no_fresh_frame_is_503_json(client: TestClient, cam: str, age_s: float):
+def test_c10_no_fresh_frame_is_503_json(client: TestClient, cam: str, age_s: float, manager_clock):
     _frame("wrist", age_s)
 
     response = client.get("/api/video/snapshot", params={"cam": cam})

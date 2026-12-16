@@ -103,14 +103,13 @@ def test_hil_commands_are_mounted() -> None:
 
 def test_a_rehearsal_runs_in_process_and_re_asks_bad_answers() -> None:
     answers = [
-        # v01-torque-transitions: probe, then a bad outcome before the real one
-        *["y", "n", "maybe", "pass", "y", "yes", ""],
         # stop-halt: the mock server reports the wave-2 stop fields, so the
         # probe runs and fails (no Halt is active); a skip still needs a note
-        *["y", "n", "skip", "", "rehearsal: halt not pressed"],
+        *["y", "n", "maybe", "skip", "", "rehearsal: halt not pressed"],
         # stop-host-kill: the server rejects acknowledged=n for a pass; enter it again
         *["pass", "left of the bench", "y", "n", ""],
         *HOST_KILL_PASS,
+        *TORQUE_PASS,
     ]
     result = invoke(
         [
@@ -158,7 +157,7 @@ def test_a_rehearsal_runs_in_process_and_re_asks_bad_answers() -> None:
 def test_an_all_pass_run_exits_zero_and_a_failed_step_exits_one() -> None:
     passed = invoke(
         ["hil", "run", "-o", "Ada", "-s", "stop-host-kill", "-s", "v01-torque-transitions"],
-        [*TORQUE_PASS, *HOST_KILL_PASS],
+        [*HOST_KILL_PASS, *TORQUE_PASS],
     )
     assert passed.exit_code == 0, passed.output
     assert "PASSED" in passed.output and "hil_evidence=false" in passed.output
@@ -212,13 +211,15 @@ def test_quit_leaves_the_run_open_and_resume_finishes_it() -> None:
 def test_resume_skips_steps_already_attested() -> None:
     invoke(
         ["hil", "run", "-o", "Ada", "-s", "stop-host-kill", "-s", "v01-training"],
-        ["skip", "later", "quit", "n"],
+        [*HOST_KILL_PASS, "quit", "n"],
     )
     (run_dir,) = runs()
-    resumed = invoke(["hil", "run", "-o", "Ada", "--resume", run_dir.name], HOST_KILL_PASS)
+    resumed = invoke(
+        ["hil", "run", "-o", "Ada", "--resume", run_dir.name], ["skip", "no GPU on this desk"]
+    )
     assert resumed.exit_code == 3, resumed.output
     assert "1 of 2 steps have current attestations" in resumed.output
-    assert "v01-training ·" not in resumed.output
+    assert "stop-host-kill ·" not in resumed.output
 
 
 def test_resume_rewalks_pre_contract_attestations_without_changing_run_id() -> None:

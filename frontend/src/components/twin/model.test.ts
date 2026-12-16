@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Vector3 } from "three";
 import fixture from "./model-fixture.json";
-import { modelFrames, type TwinModel } from "./model";
+import { modelFrames, type TwinModel, withD405Mount } from "./model";
 const model = fixture.model as unknown as TwinModel;
 
 describe("vendored SO-101 transforms match backend FK", () => {
@@ -19,4 +19,19 @@ describe("vendored SO-101 transforms match backend FK", () => {
     const withSuffix = Object.fromEntries(Object.entries(sample).map(([joint, value]) => [`${joint}.pos`, value]));
     expect(modelFrames(model, sample)).toEqual(modelFrames(model, withSuffix));
   });
+});
+
+test("Model 02 replaces the stock camera on the wrist without changing any joint frames", () => {
+  const camera = model.bodies.find((body) => body.name === "camera_mount")!;
+  const mounted = withD405Mount(model);
+  const rigCamera = mounted.bodies.find((body) => body.name === "camera_mount")!;
+  expect(rigCamera.parent).toBe("gripper");
+  expect(rigCamera.geoms.map((geom) => mounted.meshes[geom.mesh!])).toEqual([
+    "/assets/rig-models/model-02/wrist-bracket.stl",
+    "/assets/rig-models/model-02/d405-housing.stl",
+  ]);
+  expect(camera.geoms.some((geom) => geom.mesh?.includes("camera_mount"))).toBe(true);
+  for (const { joints } of fixture.cases) {
+    expect(modelFrames(mounted, joints)).toEqual(modelFrames(model, joints));
+  }
 });

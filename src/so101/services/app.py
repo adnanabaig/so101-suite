@@ -29,12 +29,14 @@ from ..logging import setup_logging
 from .agent_executor import recover_interrupted_proposals, shutdown_executor
 from .guard import GuardMiddleware, GuardPolicy
 from .jobs import get_runner
+from .orchestrator import AutomaticPreflight
 from .robot_manager import get_manager
 from .routers import (
     agent,
     calibration,
     capabilities,
     control,
+    cv,
     datasets,
     eval,
     hil,
@@ -42,6 +44,7 @@ from .routers import (
     models,
     operations,
     preflight,
+    preview,
     recording,
     robot,
     simulation,
@@ -77,6 +80,7 @@ async def lifespan(app: FastAPI):
         raise
     shutdown_errors: list[BaseException] = []
     mcap_supervisor = None
+    automatic_preflight = None
     try:
         manager = get_manager()  # eager-init the single hardware owner
         if bus_lock is not None and current_backend(settings) == "real":
@@ -101,12 +105,19 @@ async def lifespan(app: FastAPI):
             except Exception:
                 logger.exception("could not restore training jobs")
             mcap_supervisor = mcap.start_supervisor(manager)
+            if current_backend(settings) == "real":
+                automatic_preflight = AutomaticPreflight()
+                app.state.automatic_preflight = automatic_preflight
+                automatic_preflight.start(manager)
             yield
         except BaseException as exc:
             # Startup and lifespan failures must not skip the hardware shutdown
             # below. Keep the original error and re-raise it after every teardown.
             shutdown_errors.append(exc)
         finally:
+            if automatic_preflight is not None:
+                automatic_preflight.stop()
+                app.state.automatic_preflight = None
             if mcap_supervisor is not None:
                 mcap_supervisor[0].set()
                 mcap_supervisor[1].join(timeout=2)
@@ -117,6 +128,7 @@ async def lifespan(app: FastAPI):
             shutdown_steps: tuple[tuple[str, Callable[[], None]], ...] = (
                 ("MCAP episode metadata", mcap.shutdown),
                 ("agent executor", shutdown_executor),
+                ("Models GPU rollout", models.shutdown_rollout),
                 ("evaluation session", eval.shutdown_session),
                 ("training runner", lambda: get_runner().shutdown()),
                 ("robot manager safety", lambda: get_manager().shutdown()),
@@ -307,6 +319,8 @@ def create_app() -> FastAPI:
         calibration,
         recording,
         mcap,
+        cv,
+        preview,
         datasets,
         training,
         models,

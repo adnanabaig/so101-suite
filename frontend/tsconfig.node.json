@@ -1,6 +1,11 @@
 {
   "compilerOptions": {
     "composite": true,
+    // `tsc -b` must not write .js/.d.ts twins beside the sources: Vite loads a
+    // stray vite.config.js before vite.config.ts, and the UI stamp digest
+    // covers only the .ts. Emit goes under node_modules instead.
+    "outDir": "./node_modules/.tmp/tsconfig.node",
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",

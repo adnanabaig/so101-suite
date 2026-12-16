@@ -60,7 +60,7 @@ def collect_health_advisories(advisories, health, timestamp_ns):
             advisory["health_message_count"] += 1
 
 
-def assess(episode, ticks, cameras, topics, camera_clocks, *, allow_mock=False):
+def assess(episode, ticks, cameras, topics, camera_clocks, *, allow_mock=False, task_views=None):
     failures = []
     duration = (episode["ended_at_ns"] - episode["started_at_ns"]) / 1e9
     if episode["status"] != "saved":
@@ -141,7 +141,10 @@ def assess(episode, ticks, cameras, topics, camera_clocks, *, allow_mock=False):
         previous_timestamp = timestamp
     camera_report = {name: timing(stamps) for name, stamps in cameras.items()}
     camera_targets = {}
-    for name in ("obsbot", "camera_1", "camera_2", "realsense"):
+    historical_views = ("obsbot", "camera_1", "camera_2", "realsense")
+    required_views = task_views if task_views is not None else ("obsbot",)
+    table_and_wrist = task_views if task_views is not None else ("realsense", "d405")
+    for name in (*historical_views, "d405"):
         stats = camera_report.get(name, timing([]))
         stamps = cameras.get(name, [])
         covered = (
@@ -162,18 +165,21 @@ def assess(episode, ticks, cameras, topics, camera_clocks, *, allow_mock=False):
                 and camera_clocks.get(name) == {"host_camera_read_completed"}
             ),
         }
-    primary = camera_report.get("obsbot", timing([]))
-    if primary["samples"] < 2 or primary["measured_fps"] < 27 or primary["max_gap_seconds"] > 0.15:
-        failures.append("Required OBSBOT view misses the 27 fps / 150 ms gap requirement")
-    primary_stamps = cameras.get("obsbot", [])
-    if primary_stamps and (
-        abs(primary_stamps[0] - episode["started_at_ns"]) > 250_000_000
-        or abs(episode["ended_at_ns"] - primary_stamps[-1]) > 250_000_000
-    ):
-        failures.append("Required camera does not cover both episode boundaries within 250 ms")
-    if camera_clocks.get("obsbot") != {"host_camera_read_completed"}:
-        failures.append("Required camera capture-clock provenance is missing or inconsistent")
-    if topics.get("/robot/encoder/scene", 0) == 0:
+        if name not in required_views or camera_targets[name]["passes"]:
+            continue
+        label = "OBSBOT" if name == "obsbot" else name
+        if not stamps:
+            failures.append(f"Required camera {label} has no recorded frames")
+            continue
+        if stats["samples"] < 2 or stats["measured_fps"] < 27 or stats["max_gap_seconds"] > 0.15:
+            failures.append(f"Required camera {label} misses the 27 fps / 150 ms gap requirement")
+        if not stats["timestamps_strictly_increase"]:
+            failures.append(f"Required camera {label} has repeated or unordered timestamps")
+        if not covered:
+            failures.append(f"Required camera {label} does not cover both boundaries within 250 ms")
+        if camera_clocks.get(name) != {"host_camera_read_completed"}:
+            failures.append(f"Required camera {label} has missing or inconsistent capture timing")
+    if task_views is None and topics.get("/robot/encoder/scene", 0) == 0:
         failures.append("Recorded encoder-driven 3D model is missing")
     if topics.get("/robot/health", 0) == 0:
         failures.append("Servo-health observations are missing")
@@ -185,11 +191,17 @@ def assess(episode, ticks, cameras, topics, camera_clocks, *, allow_mock=False):
         "control": control,
         "cameras": camera_report,
         "camera_target_review": {
-            "all_four_views_ready": all(item["passes"] for item in camera_targets.values()),
+            "required_views": list(required_views),
+            "all_four_views_ready": all(
+                camera_targets[name]["passes"] for name in historical_views
+            ),
+            "table_and_wrist_ready": all(
+                camera_targets[name]["passes"] for name in table_and_wrist
+            ),
             "views": camera_targets,
             "note": (
-                "Separate from the historical OBSBOT/control integrity checks. "
-                "Saved tuning runs are not accepted task demonstrations."
+                "Recorded task-camera roles govern the camera gate when available. "
+                "Legacy captures without roles use OBSBOT. Human task review is still required."
             ),
         },
         "tracking_error": {
@@ -249,11 +261,21 @@ def export_episode(episode, raw_dir, output, *, allow_mock=False):
     used = []
     runtime_issues = set()
     health_advisories = {}
+    task_view_pairs = set()
     with partial.open("xb") as handle:
         writer = Writer(handle, enable_data_crcs=True)
         writer.start(profile="", library="so101-episode-review")
 
         def copy_message(schema, channel, message):
+            if channel.topic == "/recording/metadata":
+                metadata = json.loads(message.data)
+                if metadata.get("episode_id") == episode["id"]:
+                    views = metadata.get("camera_requirements", {}).get("task_views", {})
+                    table, wrist = views.get("table"), views.get("wrist")
+                    if table == "realsense" and wrist in ("camera_1", "d405"):
+                        task_view_pairs.add((table, wrist))
+                    elif views:
+                        runtime_issues.add("Invalid task-camera roles in recording metadata")
             schema_key = (schema.name, schema.encoding, schema.data) if schema else None
             if schema_key not in schemas:
                 schemas[schema_key] = writer.register_schema(*schema_key) if schema_key else 0
@@ -359,7 +381,17 @@ def export_episode(episode, raw_dir, output, *, allow_mock=False):
     with output.open("rb") as handle:
         while block := handle.read(8 * 1024**2):
             digest.update(block)
-    report = assess(episode, ticks, cameras, topics, clocks, allow_mock=allow_mock)
+    if len(task_view_pairs) > 1:
+        runtime_issues.add("Task-camera roles changed inside episode")
+    report = assess(
+        episode,
+        ticks,
+        cameras,
+        topics,
+        clocks,
+        allow_mock=allow_mock,
+        task_views=next(iter(sorted(task_view_pairs)), None),
+    )
     if runtime_issues:
         report["issues"].extend(sorted(runtime_issues))
         report["data_checks_passed"] = False

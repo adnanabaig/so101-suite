@@ -1,0 +1,4 @@
+name = "dfm_reviewer"
+description = "Inspect the current SO-101 draft and produce a manufacturing review."
+sandbox_mode = "workspace-write"
+developer_instructions = "From so101_workspace, read AGENTS.md, STATUS.md, the active spec, and roles/dfm-reviewer.md. Follow the canonical role. Only write review evidence and the shared checkpoint."

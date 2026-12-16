@@ -144,12 +144,18 @@ def timestamped_image(base):
     return jpeg, status
 
 
-def camera_publisher(name, base, stop):
+NATIVE_RECORDING_CAMERAS = frozenset({"obsbot", "realsense", "d405"})
+
+
+def camera_publisher(name, base, stop, *, native_stream=False):
     import foxglove
     from foxglove.channels import CompressedImageChannel
     from foxglove.messages import CompressedImage, Timestamp
 
     channel = CompressedImageChannel(f"/camera/{name}/image")
+    if native_stream:
+        native_camera_publisher(name, base, stop, channel)
+        return
     last_sequence = None
     while not stop.is_set():
         started = time.monotonic()
@@ -173,6 +179,155 @@ def camera_publisher(name, base, stop):
         except (OSError, ValueError, RuntimeError, urllib.error.URLError) as exc:
             foxglove.log(f"/camera/{name}/status", {"live": False, "error": str(exc)})
         stop.wait(max(0, 1 / 30 - (time.monotonic() - started)))
+
+
+def native_camera_publisher(name, base, stop, channel):
+    from http.client import parse_headers
+
+    import foxglove
+    from foxglove.messages import CompressedImage, Timestamp
+
+    status_topic = f"/camera/{name}/status"
+    while not stop.is_set():
+        try:
+            status = json.loads(fetch(base + "/status.json"))
+            encoding = "png" if status.get("recording_format") == "png" else "jpeg"
+            suffix = "mpng" if encoding == "png" else "mjpg"
+            with urllib.request.urlopen(base + f"/recording.{suffix}", timeout=2) as stream:
+                next_status = 0.0
+                while not stop.is_set():
+                    if stream.readline(64) != b"--frame\r\n":
+                        raise RuntimeError("Camera recording stream disconnected")
+                    headers = parse_headers(stream)
+                    size = int(headers.get("Content-Length", 0))
+                    if (
+                        headers.get_content_type() != f"image/{encoding}"
+                        or not 0 < size <= 16 * 1024**2
+                    ):
+                        raise ValueError("Invalid camera recording frame headers")
+                    stamp = int(headers["X-SO101-Captured-At-Ns"])
+                    frame = stream.read(size)
+                    if len(frame) != size or stream.read(2) != b"\r\n":
+                        raise ValueError("Incomplete camera recording frame")
+                    if stop.is_set():
+                        break
+                    channel.log(
+                        CompressedImage(
+                            timestamp=Timestamp(stamp // 10**9, stamp % 10**9),
+                            frame_id=f"{name}_optical",
+                            format=encoding,
+                            data=frame,
+                        ),
+                        log_time=stamp,
+                    )
+                    now = time.monotonic()
+                    if now >= next_status:
+                        status = json.loads(fetch(base + "/status.json"))
+                        status.update(
+                            capture_timestamp_ns=stamp,
+                            timestamp_source="host_camera_read_completed",
+                            sequence=int(headers["X-SO101-Sequence"]),
+                        )
+                        foxglove.log(status_topic, status)
+                        if name == "obsbot":
+                            foxglove.log("/camera/status", status)
+                        next_status = now + 1
+        except (OSError, ValueError, RuntimeError, urllib.error.URLError) as exc:
+            status = {"live": False, "error": str(exc)}
+            foxglove.log(status_topic, status)
+            if name == "obsbot":
+                foxglove.log("/camera/status", status)
+            stop.wait(0.5)
+
+
+DEPTH_RECORDING_CAMERAS = (("realsense", 8770), ("d405", 8771))
+
+
+def read_multipart_frame(stream, content_type):
+    """One ``--frame`` part of a relay multipart stream: (headers, body)."""
+    from http.client import parse_headers
+
+    if stream.readline(64) != b"--frame\r\n":
+        raise RuntimeError("Camera recording stream disconnected")
+    headers = parse_headers(stream)
+    size = int(headers.get("Content-Length", 0))
+    if headers.get_content_type() != content_type or not 0 < size <= 16 * 1024**2:
+        raise ValueError("Invalid camera recording frame headers")
+    body = stream.read(size)
+    if len(body) != size or stream.read(2) != b"\r\n":
+        raise ValueError("Incomplete camera recording frame")
+    return headers, body
+
+
+def camera_calibration(info, frame_id, stamp):
+    """Relay ``/camera_info`` JSON as a Foxglove CameraCalibration message."""
+    from foxglove.messages import CameraCalibration, Timestamp
+
+    return CameraCalibration(
+        timestamp=Timestamp(stamp // 10**9, stamp % 10**9),
+        frame_id=frame_id,
+        width=int(info["width"]),
+        height=int(info["height"]),
+        distortion_model=str(info["distortion_model"]),
+        D=[float(value) for value in info["D"]],
+        K=[float(value) for value in info["K"]],
+        R=[float(value) for value in info["R"]],
+        P=[float(value) for value in info["P"]],
+    )
+
+
+def depth_camera_publisher(name, base, stop):
+    """Record a depth-enabled relay: aligned depth and the color intrinsics.
+
+    ``/camera/<name>/depth`` is a 16-bit PNG CompressedImage in millimetres
+    (0 = no data), aligned to and stamped with its color frame's capture time.
+    ``/camera/<name>/camera_info`` (CameraCalibration) and ``/camera/<name>/depth_info``
+    (the relay JSON, with the depth scale) repeat once a second so every segment
+    carries them. Idles while the relay has depth off.
+    """
+    import foxglove
+    from foxglove.channels import CameraCalibrationChannel, CompressedImageChannel
+    from foxglove.messages import CompressedImage, Timestamp
+
+    depth_channel = CompressedImageChannel(f"/camera/{name}/depth")
+    info_channel = CameraCalibrationChannel(f"/camera/{name}/camera_info")
+    frame_id = f"{name}_optical"
+    announced = False
+    while not stop.is_set():
+        try:
+            status = json.loads(fetch(base + "/status.json"))
+            if not status.get("depth_enabled"):
+                stop.wait(1)
+                continue
+            announced = True
+            info = {**json.loads(fetch(base + "/camera_info")), "frame_id": frame_id}
+            with urllib.request.urlopen(base + "/depth_recording", timeout=2) as stream:
+                next_info = 0.0
+                while not stop.is_set():
+                    headers, depth = read_multipart_frame(stream, "image/png")
+                    stamp = int(headers["X-SO101-Captured-At-Ns"])
+                    if headers.get("X-SO101-Depth-Units") != "mm":
+                        raise ValueError("Depth frame is not in millimetres")
+                    if stop.is_set():
+                        break
+                    now = time.monotonic()
+                    if now >= next_info:
+                        info_channel.log(camera_calibration(info, frame_id, stamp), log_time=stamp)
+                        foxglove.log(f"/camera/{name}/depth_info", info, log_time=stamp)
+                        next_info = now + 1
+                    depth_channel.log(
+                        CompressedImage(
+                            timestamp=Timestamp(stamp // 10**9, stamp % 10**9),
+                            frame_id=frame_id,
+                            format="png",
+                            data=depth,
+                        ),
+                        log_time=stamp,
+                    )
+        except (OSError, ValueError, RuntimeError, KeyError, urllib.error.URLError) as exc:
+            if announced:
+                foxglove.log(f"/camera/{name}/depth_status", {"live": False, "error": str(exc)})
+            stop.wait(0.5)
 
 
 class Assets(SimpleHTTPRequestHandler):

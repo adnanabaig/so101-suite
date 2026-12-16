@@ -1,8 +1,13 @@
 # SO101
 
-Start with the [codebase tour](docs/codebase-tour.md) to understand the folders,
-runtime services and recording flow. The [documentation index](docs/README.md)
-groups the operation and engineering guides.
+**New here? Follow [Start here: fresh download to first recorded episode](docs/start-here.md).**
+It covers prerequisites, mock preview, wiring, your own configuration,
+calibration, services, stops, recording and troubleshooting. For the optional
+compute worker, see [Thor setup](docs/learning/thor-setup.md).
+
+The [documentation index](docs/README.md) links to the operator runbook,
+hardware guides, and project plans. Use the [workspace map](docs/development/codebase-tour.md#folder-map)
+to find code, services, tools, and configuration, and see [where each process runs](docs/development/codebase-tour.md#what-runs-when-you-start-the-workstation).
 
 **Robotics workstation · exercised on ASUS ROG Zephyrus G15**
 
@@ -66,7 +71,9 @@ records; they are not automatically synchronized, labeled training episodes.
 ### Code tour
 
 See the [documentation index](docs/README.md) for setup, operation and architecture.
-The [foreground-session runbook](docs/suite-session.md) covers the G15 terminal
+The [folder map](docs/development/codebase-tour.md#folder-map) shows where services,
+tools, robot settings and the hardware library live.
+The [foreground-session runbook](docs/operations/suite-session.md) covers the G15 terminal
 workflow and its two-stage shutdown. Its service templates are rig-specific;
 use the hardware-free quick start for a first software review.
 The [teleop workflow](docs/teleop-workflow.md) explains episode recording,
@@ -110,23 +117,15 @@ frontend (React+TS) ──REST/WS──► FastAPI ──► core (hardware · t
 
 ## Install on the target laptop
 
-v0.2 targets one machine: an ASUS ROG Zephyrus G15 (RTX 3070 Laptop GPU) on
-Ubuntu 24.04 LTS, with both arms and an Intel RealSense plugged into it. Build
-the handoff folder on any checkout with `make handoff OUT=<dir>`, copy it to
-the laptop, and follow its `START_HERE.md`; in short:
+The qualification target is an ASUS ROG Zephyrus G15 on Ubuntu 24.04 LTS.
+For a fresh GitHub clone, use the numbered [owner bring-up guide](docs/start-here.md).
+It starts without hardware, then explains physical setup, your own ports and
+supply profiles, calibration, rest, preflight, stop qualification and recording.
 
-```bash
-bash install.sh --realsense --follower-serial SERIAL --leader-serial SERIAL
-so101 doctor                       # fix every FAIL; from any folder
-so101 preflight                    # arms plugged in and powered
-so101 calibrate follower && so101 calibrate leader
-so101 rest-pose record             # the pose Collapse lowers the arm to
-so101-suite                        # http://localhost:8000
-```
-
-[docs/install.md](docs/install.md) has the details. macOS and Windows installers
-exist but are unverified. What v0.2 changes, and what is still unverified on
-hardware, is in [docs/SUITE_V02.md](docs/SUITE_V02.md).
+The installer/handoff alternative is documented in [installation](docs/install.md).
+A handoff contains its own `START_HERE.md`; the GitHub source checkout does not
+contain a top-level `install.sh`. macOS and Windows paths remain unverified.
+Current hardware limits are recorded in [Suite v0.2](docs/SUITE_V02.md).
 
 ## Develop (any OS, no hardware needed)
 
@@ -179,23 +178,26 @@ SO101_MOCK=1 so101 run <model_path> --duration 5
 
 ## On real hardware from a checkout
 
+Follow [Start here](docs/start-here.md#2-assemble-and-identify-your-rig) before
+powering an arm. The multi-service templates contain the example G15's paths
+and camera identities; replace them for your rig and create your private
+recording-volume profile. Calibration files and device settings are not
+distributed as universal defaults.
+
+After the workstation is configured, the daily command from its checkout is:
+
 ```bash
-make install-robot                 # adds [robot] (LeRobot, cv2, feetech) + [train]
-source .venv/bin/activate          # puts so101 on PATH
-cp .env.example .env               # set ports + camera ids (SO101_MOCK=0)
-make find-cameras                  # discover physical cameras (real backend only)
-make setup-motors                  # print the LeRobot id-setup command for each arm, then run both
-so101 calibrate follower && so101 calibrate leader
-make suite                         # build the UI and serve it at http://localhost:8000
+./so101                            # foreground dashboard + configured services
 ```
 
-`make api` (with `make ui` in a second terminal) and `so101 serve` also work with
-an arm connected. `make api-dev` and `make dev` do not: they restart the server
-on every source change, and each restart Collapses the arm and ends whatever was
-moving it.
+Keep that terminal open. In another terminal, use `./so101 status`. Open
+<http://127.0.0.1:8000/operate>. Starting services does not arm the motors;
+preflight and physical qualification precede teleop. The [foreground runbook](docs/operations/suite-session.md)
+explains normal Ctrl+C shutdown and E-stop escalation. `make api-dev` and
+`make dev` auto-reload and are for mock development only.
 
-See [docs/hardware-setup.md](docs/hardware-setup.md) for wiring and the full
-bring-up procedure.
+Use [hardware setup](docs/hardware-setup.md) for wiring details and the
+[ten-episode guide](docs/operations/ten-episode-session.md) for first-episode acceptance.
 
 Real mode is pinned to the tested LeRobot hardware contract. It requires saved
 calibration for the exact device identity and surfaces connect failures instead
@@ -203,16 +205,15 @@ of falling back to a simulator.
 
 ## Suite surfaces
 
-The robot software lives in [`src/so101/`](src/so101/). The workstation shell,
-dashboard, rig configuration, mechanical assets, and development tools support
-it from separate directories. The [codebase tour](docs/codebase-tour.md) maps
-those boundaries.
+The robot software lives in [`src/so101/`](src/so101/). The dashboard, launcher,
+rig settings, and mechanical projects have separate locations in the
+[codebase tour](docs/development/codebase-tour.md).
 
-Open **SoTeleop** for leader control and MCAP capture. Open **Learn → SoBrain**
-to select and replay an episode. The header **Errors** panel reports workstation
-service status and saved preflight findings. The
-[research roadmap](docs/plans/research-roadmap.md) tracks the bench and software
-work in parallel.
+Open **SoTeleop** for leader control and MCAP capture, and **Learn → SoBrain**
+for the episode log and playback. **Errors** beside Halt shows orchestrator
+service health and preflight findings. Follow the
+[research roadmap](docs/plans/research-roadmap.md) to resume the bench and
+software work in parallel.
 
 | Layer | Where | What |
 | --- | --- | --- |

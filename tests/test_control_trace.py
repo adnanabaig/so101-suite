@@ -60,7 +60,8 @@ def test_timing_preserves_previous_cycle_provenance_without_aliases():
     assert saved["motor_step_seconds"] == 0.003
 
 
-def test_shared_real_teleop_never_opens_direct_camera_devices(monkeypatch):
+@pytest.mark.parametrize("fps", [30, 60])
+def test_shared_real_teleop_never_opens_direct_camera_devices(monkeypatch, fps):
     from so101.services import robot_manager as module
 
     manager = get_manager()
@@ -95,9 +96,10 @@ def test_shared_real_teleop_never_opens_direct_camera_devices(monkeypatch):
     monkeypatch.setattr(manager, "_prepare_global_energized_intent", lambda *a, **kw: None)
     monkeypatch.setattr(manager, "_retire_confirmed_recovery_devices", lambda *a: None)
     monkeypatch.setattr(manager, "_sleep", lambda seconds: None)
-    manager._control_loop(30, record=False)
+    manager._control_loop(fps, record=False)
     ticks = manager.control_trace.snapshot()["ticks"]
     assert len(ticks) == 1 and ticks[0]["desired_action"]["shoulder_pan.pos"] == 3
+    assert ticks[0]["requested_fps"] == fps
     assert ticks[0]["timing"]["cycle_interval_seconds"] is None
     assert ticks[0]["timing"]["previous_pacing"] is None
     assert ticks[0]["timing"]["io_lock_wait_seconds"] >= 0

@@ -377,7 +377,8 @@ def test_c8_approve_and_execute_refuse_while_estopped(client):
     assert _get(client, proposal["id"])["status"] == "proposed"
 
 
-def test_c8_execute_refuses_while_control_is_armed(client):
+def test_c8_execute_refuses_while_control_is_armed(client, manager_clock):
+    # The execution gate must see the live arm even if HTTP scheduling stalls.
     lease_id = _lease(client)
     proposal = _propose(client)
     token = _token(client, proposal, lease_id)

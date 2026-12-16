@@ -3,6 +3,7 @@ import { JOG_STEP, JOG_STEP_LARGE } from "../../lib/jog";
 import Button from "../Button";
 import { SHORTCUT_ITEMS } from "../navigation";
 import { Dialog } from "../ui/Dialog";
+import { TELEOP_KEYS } from "./teleopKeys";
 
 /** A key cap. `name` is what a screen reader says when the cap is a symbol. */
 export function Key({ children, name }: { children: ReactNode; name?: string }) {
@@ -16,6 +17,18 @@ export function Key({ children, name }: { children: ReactNode; name?: string }) 
       ) : (
         children
       )}
+    </kbd>
+  );
+}
+
+/** A quiet key cap inside a button. The button carries aria-keyshortcuts. */
+export function KeyHint({ children }: { children: ReactNode }) {
+  return (
+    <kbd
+      aria-hidden="true"
+      className="rounded-sm border border-current/30 px-1 font-mono text-[10px] font-semibold uppercase leading-4 opacity-80"
+    >
+      {children}
     </kbd>
   );
 }
@@ -114,6 +127,19 @@ export default function ShortcutsDialog({
           >
             Choose the joint to jog.
           </Row>
+        </Section>
+
+        <Section
+          title="SoTeleop episodes"
+          note="SoTeleop page only. Each key presses its button and does nothing while that button is disabled. These are not stop keys: use Esc or H to stop the arm."
+        >
+          <Row keys={<Key>{TELEOP_KEYS.start.toUpperCase()}</Key>}>Start Teleop: open an episode, with every start check applied.</Row>
+          <Row keys={<Key>{TELEOP_KEYS.stop.toUpperCase()}</Key>}>Stop Teleop: save the episode, then Halt.</Row>
+          <Row keys={<Key>{TELEOP_KEYS.accept.toUpperCase()}</Key>}>
+            Accept the saved episode. Until all three review checks are ticked, C moves focus to the first unticked check instead.
+          </Row>
+          <Row keys={<Key>{TELEOP_KEYS.decline.toUpperCase()}</Key>}>Decline the saved episode.</Row>
+          <Row keys={<Key>{TELEOP_KEYS.unsure.toUpperCase()}</Key>}>Not sure: decline it as &ldquo;operator unsure&rdquo; so it stays out of training.</Row>
         </Section>
 
         <Section title="Go to a page" note="Press G, let go, then the letter.">

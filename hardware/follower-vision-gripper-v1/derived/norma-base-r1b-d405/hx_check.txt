@@ -1,0 +1,24 @@
+only got 3893/4000 samples!
+motor: vendor HX-30HM posed; rear screw head top z 57.33; front screw head bottom z 16.83
+INFO  clamp pads at z 53.57 = vendor lip 53.17 + measured excess 0.4; drive-horn face datum z 18.827 when the physical lip span is 33.5
+PASS  seat plate over the rear horn/screw pocket: min 3.15 mm at (16.8, -4.0) (pocket ceiling z 59.62)
+INFO  seat plate under the horn-seat boss: min 3.15 mm; through-holes of the wrist-horn pattern excluded (no ceiling)
+INFO  thin wall 0.00 mm at [35.6, 0.7, 57.0]
+INFO  thin wall 0.01 mm at [35.6, 0.7, 57.0]
+INFO  thin wall 0.01 mm at [35.6, 0.7, 57.0]
+INFO  thin wall 0.50 mm at [20.8, -2.6, 57.1]
+INFO  thin wall 0.50 mm at [28.8, -2.6, 59.0]
+INFO  thin wall 0.50 mm at [28.8, -2.5, 58.5]
+INFO  128 faces under 0.8 mm in the HX zone; 122 coincide with R1 (upstream) faces
+INFO  new thin faces: 6, total area 1.09 mm², sharpest material wedge 72°: [(np.float64(0.0), [35.6, 0.7, 57.0]), (np.float64(0.01), [35.6, 0.7, 57.0]), (np.float64(0.01), [35.6, 0.7, 57.0]), (np.float64(0.54), [35.6, 0.8, 56.1])]
+PASS  no new carrier slivers in the HX zone (new thin faces < 2 mm² total and every wedge >= 45°)
+PASS  M2x5 at (33.08, 7.70): head seat z 55.57 (2.0 mm under the head), 3.0 mm into the 5.0 mm OEM hole, driver line up clear, pad material present
+PASS  M2x5 at (33.08, -12.78): head seat z 55.57 (2.0 mm under the head), 3.0 mm into the 5.0 mm OEM hole, driver line up clear, pad material present
+PASS  M2x5 at (57.52, 7.70): head seat z 55.57 (2.0 mm under the head), 3.0 mm into the 5.0 mm OEM hole, driver line up clear, pad material present
+PASS  M2x5 at (57.52, -12.78): head seat z 55.57 (2.0 mm under the head), 3.0 mm into the 5.0 mm OEM hole, driver line up clear, pad material present
+INFO  wrist-horn screw zone near (31.8, -2.5): ceiling z 59.53 vs rear-horn pocket top 55.63
+INFO  wrist-horn screw zone near (17.8, -2.5): ceiling z 59.53 vs rear-horn pocket top 55.63
+INFO  wrist-horn screw zone near (24.8, 4.5): ceiling z 59.53 vs rear-horn pocket top 55.63
+INFO  wrist-horn screw zone near (24.8, -9.5): ceiling z 59.53 vs rear-horn pocket top 55.63
+
+6 PASS, 0 FAIL

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+runtime="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+set -a
+source "$runtime/suite.env"
+set +a
+cd "$runtime/../g15-runtime"
+export PYTHONPATH="$PWD/src:$PWD/scripts"
+exec "$runtime/../robot-probe/bin/python" -c '
+import sys
+import time
+
+from record_wrist_roll import torque_off
+
+from so101.bringup.buses import open_feetech_bus
+from so101.bringup.standalone import standalone_access
+from so101.config import get_settings
+from so101.hardware.backend import current_backend
+
+joint = "gripper"
+settings = get_settings()
+if current_backend(settings) != "real":
+    raise SystemExit("This check requires the real follower.")
+
+try:
+    with standalone_access("read-only gripper position check", settings=settings):
+        bus = open_feetech_bus(settings.follower_port, baudrate=settings.baudrate)
+        try:
+            torque_off(bus)
+            def read(register):
+                return int(bus.read(register, joint, normalize=False, num_retry=1))
+
+            if read("ID") != 6:
+                raise RuntimeError("Gripper did not answer as motor 6.")
+            offset = read("Homing_Offset")
+            low = read("Min_Position_Limit")
+            high = read("Max_Position_Limit")
+            samples = []
+            for _ in range(3):
+                samples.append(read("Present_Position"))
+                time.sleep(0.05)
+            torque_off(bus)
+            if max(samples) - min(samples) > 3:
+                raise RuntimeError("Gripper moved during the reading. Hold it still and rerun.")
+            reported = sorted(samples)[1]
+            print(f"{sys.argv[1]} | motor 6 | reported={reported} ticks | "
+                  f"raw={reported + offset} ticks | saved={low}..{high} | torque off")
+        finally:
+            bus.disconnect(disable_torque=False)
+except (OSError, RuntimeError, ValueError) as error:
+    raise SystemExit(f"Stopped: {error}") from error
+' "${1:-Gripper}"

@@ -4,7 +4,7 @@ set -euo pipefail
 suite_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$suite_root"
 if [[ ! -f .env ]]; then
-    echo 'Missing .env. Review config/rigs/so101.env.example and verify USB roles first.' >&2
+    echo 'Missing .env. Review .env.example and verify USB roles first.' >&2
     exit 1
 fi
 unset PYTHONPATH LEROBOT_HOME

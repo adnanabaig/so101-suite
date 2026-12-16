@@ -12,17 +12,24 @@ import time
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from mcap.exceptions import McapError
-from pydantic import Field
+from pydantic import Field, StrictBool, StringConstraints
 
 from ...config import get_settings
 from ..calibration_pose import cached_pose
 from ..encoder_model import encoder_model
-from ..mcap_review import McapReview
-from ..mcap_sessions import RELAY_PORTS, McapEpisodes, recorder_status, relay_status
+from ..mcap_review import CAMERAS, McapReview, image_media_type
+from ..mcap_sessions import (
+    RELAY_PORTS,
+    McapEpisodes,
+    recorder_status,
+    relay_status,
+    task_camera_views,
+)
 from ..motor_vision import vision
 from ..robot_manager import RobotManager, get_manager
 from ..schemas import RequestModel
@@ -31,6 +38,11 @@ router = APIRouter(prefix="/api/mcap", tags=["MCAP observation"])
 _sessions: dict[str, McapEpisodes] = {}
 _lock = threading.Lock()
 _playbacks: dict[str, dict] = {}
+_EPISODE_CAMERAS = {
+    "realsense": "D435i table camera",
+    "d405": "D405 wrist camera",
+    "camera_1": "USB wrist camera",
+}
 
 
 @router.get("/cameras/{name}/controls")
@@ -183,7 +195,7 @@ def review_frame(episode_id: str, camera: str, seconds: float = Query(ge=0)) -> 
         raise HTTPException(422, str(exc)) from exc
     return Response(
         image,
-        media_type="image/jpeg",
+        media_type=image_media_type(image),
         headers={
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
@@ -245,7 +257,7 @@ def review_stream(episode_id: str, camera: str, playback_id: str) -> StreamingRe
     try:
         episode = store.episode(episode_id)
         store.sources(episode)
-        if camera not in {"obsbot", "camera_1", "camera_2", "realsense"}:
+        if camera not in CAMERAS:
             raise ValueError("Invalid recorded camera")
     except (OSError, ValueError, McapError) as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -262,7 +274,7 @@ def review_stream(episode_id: str, camera: str, playback_id: str) -> StreamingRe
                 record = await run_in_threadpool(take)
                 if record is None or get_manager().status()["mode"] != "idle":
                     return
-                stamp, jpeg = record
+                stamp, image = record
                 seconds = (stamp - episode["started_at_ns"]) / 1e9
                 deadline = (
                     playback["starts_at"] + (seconds - playback["seconds"]) / playback["speed"]
@@ -271,12 +283,14 @@ def review_stream(episode_id: str, camera: str, playback_id: str) -> StreamingRe
                 if get_manager().status()["mode"] != "idle":
                     return
                 yield (
-                    b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
-                    + str(len(jpeg)).encode()
+                    b"--frame\r\nContent-Type: "
+                    + image_media_type(image).encode()
+                    + b"\r\nContent-Length: "
+                    + str(len(image)).encode()
                     + b"\r\nX-SO101-Captured-At-Ns: "
                     + str(stamp).encode()
                     + b"\r\n\r\n"
-                    + jpeg
+                    + image
                     + b"\r\n"
                 )
         finally:
@@ -443,7 +457,7 @@ def start_supervisor(manager: RobotManager) -> tuple[threading.Event, threading.
 
 class StartEpisode(RequestModel):
     operator_id: str = Field(min_length=1, max_length=128)
-    task: str = Field(default="", max_length=1000)
+    task: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
 class SaveEpisode(RequestModel):
@@ -451,12 +465,36 @@ class SaveEpisode(RequestModel):
     episode_id: str = Field(min_length=1, max_length=80)
 
 
+class ReviewEpisode(RequestModel):
+    episode_id: str = Field(min_length=1, max_length=80)
+    decision: Literal["accepted", "declined"]
+    reason: str = Field(default="", max_length=1000)
+    task_complete: StrictBool = False
+    views_usable: StrictBool = False
+    motion_usable: StrictBool = False
+
+
+class AutoReviewEpisode(RequestModel):
+    episode_id: str = Field(min_length=1, max_length=80)
+    decision: Literal["accepted", "declined", "needs_human"]
+    reason: str = Field(default="", max_length=1000)
+    verifier: str = Field(default="", max_length=200)
+
+
 @router.get("/status")
 def status() -> dict:
     manager = get_manager()
     state = sessions()
     recorder = recorder_status(manager.settings.data_dir)
-    return {"recorder": recorder, "cameras": relay_status(), **state.snapshot()}
+    return {
+        "recorder": recorder,
+        "cameras": relay_status(),
+        "task_views": task_camera_views(
+            manager.settings.camera_specs, manager.settings.robot_model
+        ),
+        "robot_model": manager.settings.robot_model or None,
+        **state.snapshot(),
+    }
 
 
 @router.post("/episodes/start")
@@ -478,8 +516,16 @@ def start(req: StartEpisode) -> dict:
     )
     if not (running or ready):
         raise HTTPException(409, "The local MCAP recorder and telemetry must be live")
-    if any(not item.get("live") for item in relay_status().values()):
-        raise HTTPException(409, "Restore the shared camera feeds before recording an episode")
+    cameras = relay_status()
+    missing = [
+        _EPISODE_CAMERAS[name]
+        for name in task_camera_views(
+            manager.settings.camera_specs, manager.settings.robot_model
+        ).values()
+        if not cameras.get(name, {}).get("live")
+    ]
+    if missing:
+        raise HTTPException(409, f"Restore these feeds before recording: {', '.join(missing)}")
     try:
         episode = sessions().start(
             req.operator_id,
@@ -525,6 +571,28 @@ def start(req: StartEpisode) -> dict:
 def save(req: SaveEpisode) -> dict:
     try:
         return sessions().finish(req.operator_id, req.episode_id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/episodes/review")
+def review_episode(req: ReviewEpisode) -> dict:
+    if req.decision == "accepted" and not (
+        req.task_complete and req.views_usable and req.motion_usable
+    ):
+        raise HTTPException(422, "Confirm all three review criteria before accepting an episode.")
+    try:
+        return sessions().review(req.episode_id, req.decision, req.reason)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/episodes/auto-review")
+def auto_review_episode(req: AutoReviewEpisode) -> dict:
+    """The automatic reviewer's label, kept apart from the operator's review."""
+
+    try:
+        return sessions().auto_review(req.episode_id, req.decision, req.reason, req.verifier)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
 

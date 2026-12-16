@@ -12,10 +12,12 @@ import { Dialog } from "../components/ui/Dialog";
 import {
   getEvalState,
   getModels,
+  getRolloutStatus,
   startRollout,
   stopEval,
   stopRollout,
   type ModelSummary,
+  type RolloutRequest,
 } from "../api";
 import { usePolling } from "../hooks/usePolling";
 import { useTelemetry } from "../hooks/useTelemetry";
@@ -52,17 +54,33 @@ function StartRolloutDialog({
   model,
   blockers,
   busy,
+  gpuAvailable,
   onCancel,
   onStart,
 }: {
   model: ModelSummary;
   blockers: string[];
   busy: boolean;
+  gpuAvailable: boolean;
   onCancel: () => void;
-  onStart: (overrides: RunOverrides) => void;
+  onStart: (overrides: RolloutOverrides) => void;
 }) {
   const [fields, setFields] = useState<RunFields>(() => initialRunFields(model));
   const validation = parseRunOverrides(model, fields);
+  const [seconds, setSeconds] = useState("35");
+  const [step, setStep] = useState("3.5");
+  const [actionSteps, setActionSteps] = useState("");
+  const [firstChunk, setFirstChunk] = useState("");
+  const [runner, setRunner] = useState<"gpu" | "cpu">(
+    model.policy_type === "act" || model.policy_type === "smolvla" ? "gpu" : "cpu",
+  );
+  const gpu = gpuAvailable && runner === "gpu";
+  const validHorizon = (value: string) =>
+    value === "" || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 200);
+  const validBounds = !gpu || (
+    Number(seconds) > 0 && Number(seconds) <= 300 && Number(step) > 0 && Number(step) <= 15 &&
+    validHorizon(actionSteps) && validHorizon(firstChunk)
+  );
   const cancelRef = useRef<HTMLButtonElement>(null);
   return (
     <Dialog
@@ -73,7 +91,7 @@ function StartRolloutDialog({
       initialFocusRef={cancelRef}
       description={
         <>
-          <span className="font-mono">{model.name}</span> will drive the arm until you stop it. Confirm the
+          <span className="font-mono">{model.name}</span> will drive the arm {gpu ? "for the selected duration" : "until you stop it"}. Confirm the
           workspace is clear and the physical stop is reachable.
         </>
       }
@@ -84,9 +102,16 @@ function StartRolloutDialog({
           </Button>
           <Button
             onClick={() => {
-              if (validation.ok) onStart(validation.overrides);
+              if (!validation.ok || !validBounds) return;
+              onStart({
+                ...validation.overrides,
+                ...(gpuAvailable ? { runner } : {}),
+                ...(gpu ? { max_seconds: Number(seconds), max_step_deg: Number(step) } : {}),
+                ...(gpu && actionSteps ? { n_action_steps: Number(actionSteps) } : {}),
+                ...(gpu && firstChunk ? { first_chunk_steps: Number(firstChunk) } : {}),
+              });
             }}
-            disabled={busy || !validation.ok || blockers.length > 0}
+            disabled={busy || !validation.ok || !validBounds || blockers.length > 0}
           >
             {busy ? "Starting…" : "Start rollout"}
           </Button>
@@ -95,6 +120,35 @@ function StartRolloutDialog({
     >
       <div className="space-y-4">
         <PolicyRunFields model={model} fields={fields} onChange={setFields} validation={validation} disabled={busy} />
+        {gpuAvailable && (
+          <label className="flex items-center gap-2 text-sm">
+            Runner
+            <select value={runner} onChange={(event) => setRunner(event.target.value === "gpu" ? "gpu" : "cpu")} disabled={busy}>
+              {(model.policy_type === "act" || model.policy_type === "smolvla") && <option value="gpu">GPU (CUDA)</option>}
+              <option value="cpu">CPU</option>
+            </select>
+          </label>
+        )}
+        {gpu && (
+          <div className="flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2">
+              Max seconds
+              <input className="w-24" type="number" min="0.1" max="300" step="any" value={seconds} disabled={busy} onChange={(event) => setSeconds(event.target.value)} />
+            </label>
+            <label className="flex items-center gap-2">
+              Max step (°/tick)
+              <input className="w-24" type="number" min="0.1" max="15" step="any" value={step} disabled={busy} onChange={(event) => setStep(event.target.value)} />
+            </label>
+            <label className="flex items-center gap-2">
+              Action steps (optional)
+              <input className="w-24" type="number" min="1" max="200" value={actionSteps} disabled={busy} onChange={(event) => setActionSteps(event.target.value)} />
+            </label>
+            <label className="flex items-center gap-2">
+              First chunk steps (optional)
+              <input className="w-24" type="number" min="1" max="200" value={firstChunk} disabled={busy} onChange={(event) => setFirstChunk(event.target.value)} />
+            </label>
+          </div>
+        )}
         <BlockerList reasons={blockers} />
       </div>
     </Dialog>
@@ -102,11 +156,13 @@ function StartRolloutDialog({
 }
 
 type BusyAction = "start" | "stop";
+type RolloutOverrides = RunOverrides & Omit<RolloutRequest, "model_path" | "task" | "fps">;
 
 export default function Models() {
   const supervised = useOperatorSupervision();
   const { data: models, error, loading, refresh } = usePolling(getModels, 0);
   const { data: evalState } = usePolling(getEvalState, EVAL_STATE_POLL_MS);
+  const { data: rollout, refresh: refreshRollout } = usePolling(getRolloutStatus, 1000);
   const { telemetry, transportStale } = useTelemetry();
   // F28: status and control come from the shell's single poll.
   const { view, status, control, refresh: refreshSafety } = useSafety();
@@ -120,18 +176,20 @@ export default function Models() {
   const linkLive = !transportStale && telemetry !== null;
   const mode = currentMode(telemetry, linkLive, view, status);
   const modeKnown = mode !== undefined;
-  const rollingOut = mode === "rollout";
+  const gpuActive = rollout?.active === true && rollout.runner === "gpu";
+  const rollingOut = mode === "rollout" || gpuActive;
   const evalActive = evalState?.active === true;
-  const activeModel = evalActive ? evalState.model_path : status?.active_model;
+  const activeModel = evalActive ? evalState.model_path : gpuActive ? rollout.model_path : status?.active_model;
 
   const blockers = policyLoopBlockers({ linkLive, supervised, view, control, mode, evalActive });
+  if (gpuActive) blockers.push("A GPU rollout is already active");
   // Re-read when Start is pressed: the dialog may have been open a while.
   const blockersRef = useRef(blockers);
   useEffect(() => {
     blockersRef.current = blockers;
   });
 
-  const start = async (model: ModelSummary, overrides: RunOverrides) => {
+  const start = async (model: ModelSummary, overrides: RolloutOverrides) => {
     if (blockersRef.current.length > 0) return;
     setBusy("start");
     setErr(null);
@@ -144,6 +202,7 @@ export default function Models() {
     } finally {
       setBusy(null);
       refreshSafety();
+      refreshRollout();
     }
   };
 
@@ -158,6 +217,7 @@ export default function Models() {
     } finally {
       setBusy(null);
       refreshSafety();
+      refreshRollout();
     }
   };
 
@@ -195,6 +255,25 @@ export default function Models() {
       {err && (
         <Notice tone="danger" title="Rollout request failed">
           {err}
+        </Notice>
+      )}
+      {gpuActive && (
+        <Notice tone="info" title={
+          rollout.phase === "loading_model" ? "Loading CUDA model…" :
+          rollout.phase === "finalizing_mcap" ? "Finalizing GPU rollout recording…" : "GPU rollout running"
+        }>
+          {rollout.model_path}
+        </Notice>
+      )}
+      {!gpuActive && rollout?.last && (
+        <Notice tone={rollout.error ? "warn" : "info"} title="Last GPU rollout">
+          {rollout.last.stop_reason}
+          {rollout.last.effective_hz !== undefined && ` · ${rollout.last.effective_hz} Hz`}
+          {rollout.last.episode_id && (
+            <a className="ml-2 text-cyan-300 underline" href={`/learn?section=episodes&episode=${encodeURIComponent(rollout.last.episode_id)}`}>
+              Open recording in SoBrain
+            </a>
+          )}
         </Notice>
       )}
       {evalActive && (
@@ -292,6 +371,7 @@ export default function Models() {
           model={dialogModel}
           blockers={blockers}
           busy={busy === "start"}
+          gpuAvailable={rollout?.gpu_available === true}
           onCancel={() => setDialogModel(null)}
           onStart={(overrides) => void start(dialogModel, overrides)}
         />

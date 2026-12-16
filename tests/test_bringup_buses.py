@@ -121,7 +121,7 @@ class _FakeLeRobotBus:
 
 @pytest.fixture
 def fake_lerobot(monkeypatch: pytest.MonkeyPatch) -> type[_FakeLeRobotBus]:
-    monkeypatch.setattr(ownership, "require_device_lock", lambda port: port)
+    monkeypatch.setattr(buses, "require_device_lock", lambda port: port)
     motors = types.ModuleType("lerobot.motors")
     motors.Motor = lambda id, model, norm_mode: (id, model, norm_mode)  # type: ignore[attr-defined]
     motors.MotorNormMode = types.SimpleNamespace(  # type: ignore[attr-defined]
@@ -153,6 +153,6 @@ def test_raw_diagnostic_open_requires_device_lock_before_driver_import() -> None
 
 def test_open_feetech_bus_closes_on_failure(fake_lerobot: type[_FakeLeRobotBus]) -> None:
     fake_lerobot.fail_baudrate = True
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="Failed to write bus baud rate"):
         buses.open_feetech_bus("/dev/ttyACM0")
     assert fake_lerobot.instances[-1].calls[-1] == ("disconnect", False)

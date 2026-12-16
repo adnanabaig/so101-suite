@@ -214,6 +214,29 @@ def _halt_failure(result: StopResult) -> str:
     return "the arm is not accounted for: torque-off unconfirmed; cut physical power"
 
 
+@router.post("/home/confirm")
+def confirm_home() -> dict[str, Any]:
+    """Confirm Home for an idle arm already at rest with its motors off.
+
+    Read-only: one encoder read through the idle bus diagnostic, compared with
+    the rest pose. Nothing is powered or moved. 409 when the robot is not idle
+    with motors off, or the arm is not at rest; 503 when the bus is busy.
+    """
+    from ...hardware.backend import current_backend
+    from .calibration import _read_physical_pose
+
+    manager = get_manager()
+    observation = None
+    if current_backend(manager.settings) == "real":
+        observation = _read_physical_pose(manager, "follower", require_complete=True)["observation"]
+    try:
+        return manager.confirm_home_at_rest(observation)
+    except ControlBusy as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except (ControlConflict, ControlRejected) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 @router.post("/collapse", response_model=Ack)
 def collapse(req: StopRequest | None = None) -> Ack:
     """Category 1: lower to the rest pose at a capped speed, then torque off.

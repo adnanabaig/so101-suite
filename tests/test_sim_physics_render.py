@@ -105,7 +105,7 @@ def test_png_round_trip_and_the_jpeg_fallback():
 
 def test_frame_size_is_checked():
     assert check_size(320, 240) == (320, 240)
-    for size in ((8, 240), (320, 4), (1281, 240), (320, 961)):
+    for size in ((8, 240), (320, 4), (1921, 240), (320, 1081)):
         with pytest.raises(ValueError, match="outside"):
             check_size(*size)
 
@@ -324,6 +324,32 @@ def test_every_frame_size_shares_one_gl_context_per_scene(monkeypatch: pytest.Mo
     finally:
         frames.close()
     assert live == []
+
+
+def test_scene_eviction_preserves_rendered_frames():
+    frames = FrameRenderer()
+    try:
+        if not frames.available:
+            pytest.skip(f"no OpenGL here: {frames.error}")
+        task = make_task("pick_lift")
+        world = task.make_world()
+        task.reset(world, seed=0)
+        snapshot = world.snapshot()
+        before = [frames.render(snapshot, camera, 64, 48) for camera in CAMERAS]
+        assert_different_frame(*before)
+
+        # Fill the cache with other scenes so revisiting this snapshot creates
+        # its context and immediately evicts another scene's context.
+        for name in ("reach", "pick_place"):
+            task = make_task(name)
+            other = task.make_world()
+            task.reset(other, seed=0)
+            frames.render(other.snapshot(), "front", 64, 48)
+
+        for camera, expected in zip(CAMERAS, before, strict=True):
+            assert_same_frame(frames.render(snapshot, camera, 64, 48), expected)
+    finally:
+        frames.close()
 
 
 def test_frames_follow_the_snapshot_not_the_live_world(renderer, world):

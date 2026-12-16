@@ -45,3 +45,20 @@ frontend/.vite/
 .coverage.*
 coverage.json
 htmlcov/
+
+# CAD: keep sources (STEP/STL, scripts, specs, notes) and leave slicer and build
+# outputs on disk or Drive (owner decision 2026-12-11).
+/hardware/**/.slicework/
+/hardware/**/.slice-preview/
+/hardware/**/.x2d-print/
+/hardware/**/.work/
+/hardware/**/print/
+/hardware/**/print-*/
+/hardware/**/renders/
+/so101_workspace/**/print/
+*.gcode
+*.gcode.3mf
+/hardware/**/*.log
+/hardware/**/*.npz
+/hardware/**/*.npy
+/result.json

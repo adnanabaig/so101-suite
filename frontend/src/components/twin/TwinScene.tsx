@@ -10,6 +10,7 @@ import {
 import * as THREE from "three";
 import type { TwinPresence } from "./kinematics";
 import MjcfArm from "./MjcfArm";
+import { twinCamera, type TwinView } from "./views";
 import type {
   RobotTwinScenario,
   RobotTwinScenarioObject,
@@ -20,6 +21,9 @@ export type TwinFrameloop = "demand" | "never";
 
 export interface TwinSceneProps {
   fitArm?: boolean;
+  /** The starting viewpoint; the operator can still orbit away from it. */
+  view?: TwinView;
+  d405Mount?: boolean;
   observation?: Readonly<Record<string, number>>;
   mode: string;
   presence: TwinPresence;
@@ -158,13 +162,16 @@ export default function TwinScene({
   frameloop,
   reducedMotion,
   fitArm = false,
+  d405Mount = false,
+  view = "orbit",
 }: TwinSceneProps) {
+  const start = twinCamera(view, fitArm);
   return (
     <Canvas
       frameloop={frameloop}
       shadows
       dpr={[1, 1.75]}
-      camera={{ position: fitArm ? [3.5, 2.9, 4.3] : [5, 4, 6], fov: 45, near: 0.1, far: 100 }}
+      camera={{ position: start.position, fov: start.fov, near: 0.1, far: 100 }}
       gl={{ antialias: true, alpha: true }}
     >
       <color attach="background" args={["#070b14"]} />
@@ -182,7 +189,7 @@ export default function TwinScene({
       <pointLight position={[-4, 3, -2]} color="#22d3ee" intensity={8} distance={8} />
       <Suspense fallback={null}>
         <ScenarioScene scenario={scenario} trajectory={trajectory} />
-        <MjcfArm observation={observation} presence={presence} />
+        <MjcfArm observation={observation} presence={presence} d405Mount={d405Mount} />
         {presence !== "none" && (
           <ContactShadows position={[0, 0.01, 0]} opacity={0.45} scale={8} blur={2.4} far={5} />
         )}
@@ -190,7 +197,7 @@ export default function TwinScene({
       <gridHelper args={[12, 24, "#164e63", "#172033"]} position={[0, 0, 0]} />
       <OrbitControls
         makeDefault
-        target={fitArm ? [0.2, 1, 0] : [1, 1.2, 0]}
+        target={start.target}
         minDistance={fitArm ? 0.8 : 3.2}
         maxDistance={9}
         minPolarAngle={0.25}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore host mode on the Jetson AGX Thor USB-C recovery port
+After=nv-l4t-usb-device-mode.service systemd-udevd.service
+Before=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=15s
+ExecStart=/bin/sh -ec 'if ! /usr/bin/grep -qx host /sys/class/usb_role/usb2-0-role-switch/role; then echo none > /sys/class/usb_role/usb2-0-role-switch/role; /usr/bin/sleep 1; echo host > /sys/class/usb_role/usb2-0-role-switch/role; fi; /usr/bin/grep -x host /sys/class/usb_role/usb2-0-role-switch/role'
+
+[Install]
+WantedBy=multi-user.target

@@ -17,6 +17,7 @@ const Simulation = lazy(() => import("./pages/Simulation"));
 const Connect = lazy(() => import("./pages/Connect"));
 const Diagnostics = lazy(() => import("./pages/Diagnostics"));
 const AgentLab = lazy(() => import("./pages/AgentLab"));
+const Hardware = lazy(() => import("./pages/Hardware"));
 const EpisodeExplorer = lazy(() => import("./pages/EpisodeExplorer"));
 
 const SECTION_PAGES = {
@@ -32,6 +33,7 @@ const SECTION_PAGES = {
   calibration: Calibration,
   settings: Settings,
   agent: AgentLab,
+  hardware: Hardware,
   episodes: EpisodeExplorer,
 };
 
@@ -44,10 +46,11 @@ function OperateWorkspace() {
   const requested = params.get("section");
   const specialist = requested === "simulation" || requested === "connect" ? requested : null;
   const select = (section: string) => { const next = new URLSearchParams(params); next.set("section", section); setParams(next); };
-  return <div className="lg:h-full lg:min-h-0">
-    <TeleopRecord readinessInitiallyOpen={requested === "overview"} tools={<div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={() => select("simulation")}>Simulation tools</Button>
-      <Button variant="secondary" onClick={() => select("connect")}>Quest &amp; hands</Button>
+  return <div className="h-full min-h-0">
+    <TeleopRecord tools={<div>
+      <Button variant="secondary" className="w-full" onClick={() => select("simulation")}>Simulation</Button>
+      <Button variant="secondary" className="w-full" onClick={() => select("connect")}>Quest &amp; hands</Button>
+      <Link to="/hardware" className="flex h-9 w-full items-center justify-center rounded-lg border border-slate-700 bg-slate-800/60 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-400">Hardware 3D</Link>
     </div>} />
     <Dialog open={specialist !== null} title={specialist === "simulation" ? "Simulation tools" : "Quest & hands"} size="wide"
       actions={<Button variant="secondary" onClick={() => select("collection")}>Close tools</Button>}>

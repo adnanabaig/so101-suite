@@ -1,4 +1,5 @@
 [Unit]
+PartOf=so101-camera.service
 Description=SO101 icSpring camera 1 preview
 
 [Service]

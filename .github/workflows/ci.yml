@@ -13,6 +13,8 @@ on:
   push:
     branches: [main, master, "v*"]
   pull_request:
+  schedule:
+    - cron: "23 12 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -68,13 +70,16 @@ jobs:
       # The sim extra (MuJoCo) arrives with the physics simulation. Until then
       # pip warns "does not provide the extra 'sim'" and installs the rest.
       - name: Install so101 with the dev and sim extras
+        id: install_backend
         run: python -m pip install -e ".[dev,sim]"
       - name: Lint (ruff check, ruff format --check, mypy)
         run: make lint
       # Fails when tests skip beyond tests/skip-budget.toml (CONTRIBUTING.md).
       - name: Tests with branch coverage and the skip budget, then the per-file floors
+        if: ${{ !cancelled() && steps.install_backend.outcome == 'success' }}
         run: make coverage
       - name: Optional Thor worker host contracts (no Thor, CUDA, or Docker needed)
+        if: ${{ !cancelled() && steps.install_backend.outcome == 'success' }}
         run: make ci-thor-worker
 
   frontend:

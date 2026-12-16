@@ -147,6 +147,8 @@ def run_fake_m0(repo: Path, evidence: Path, commit: str) -> int:
         python_isolated=True,
         os_release={"ID": "ubuntu", "VERSION_ID": "24.04", "VERSION_CODENAME": "noble"},
         effective_uid=1000,
+        system_vendor="ASUSTeK COMPUTER INC.",
+        product_name="ROG Zephyrus G15 GA503QR_GA503QR",
     )
     return g15.run_gate(
         commit,

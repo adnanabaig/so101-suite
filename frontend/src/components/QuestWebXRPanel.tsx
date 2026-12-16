@@ -22,6 +22,7 @@ import {
   QUEST_CANONICAL_JOINT_COUNT,
   QuestWebXRSession,
   probeQuestWebXR,
+  type QuestXRControllerSample,
   type QuestXRHandFrame,
   type QuestXRProbe,
   type QuestXRSessionStatus,
@@ -71,6 +72,7 @@ export default function QuestWebXRPanel({
   const [probing, setProbing] = useState(true);
   const [status, setStatus] = useState<QuestXRSessionStatus>(DEFAULT_STATUS);
   const [hands, setHands] = useState<QuestXRHandFrame | null>(null);
+  const [controllers, setControllers] = useState<QuestXRControllerSample[]>([]);
   const [trackingSeen, setTrackingSeen] = useState(false);
   const [lastTrackedAt, setLastTrackedAt] = useState<number | null>(null);
   const [preview, setPreview] = useState<TrackingPreviewResponse | null>(null);
@@ -180,6 +182,7 @@ export default function QuestWebXRPanel({
     setTrackingSeen(false);
     setLastTrackedAt(null);
     setHands(null);
+    setControllers([]);
     setPreview(null);
     setPreviewError(null);
     trackingEpochRef.current += 1;
@@ -190,6 +193,9 @@ export default function QuestWebXRPanel({
           if (mountedRef.current) setStatus(next);
         },
         onHands: handleHands,
+        onControllers: (samples) => {
+          if (mountedRef.current) setControllers(samples);
+        },
       });
     sessionRef.current = session;
     try {
@@ -227,8 +233,8 @@ export default function QuestWebXRPanel({
 
   return (
     <Card
-      title="Quest 3 immersive hand preview"
-      subtitle="Experimental WebXR · 26-anchor canonical hand frame · physical actuation disabled"
+      title="Quest hand and controller preview"
+      subtitle="WebXR tracking and input diagnostics"
       actions={
         <StatusPill
           label="session"
@@ -246,11 +252,31 @@ export default function QuestWebXRPanel({
       />
       <div className="space-y-4">
         <Notice tone="warn" title="Hardware-untested experimental path">
-          The lifecycle and safety boundary are implemented against the WebXR hand-input
-          specification, but this build has not been validated on a physical Quest 3. The
-          session renders hand-joint points and requests backend retarget previews only;
-          it never acquires a motion lease or sends an execution command.
+          Use a Quest headset to check hand poses and controller inputs. This preview
+          has no motor controls and still needs a physical headset test.
         </Notice>
+
+        {isActive && (
+          <div className="space-y-2 rounded-xl border border-slate-800 p-4">
+            <SectionLabel>Live Quest controllers</SectionLabel>
+            {controllers.length === 0 && <p className="text-sm text-muted">Waiting for controllers</p>}
+            {controllers.map((controller, index) => (
+              <div key={`${controller.handedness}-${index}`} className="text-sm text-slate-200">
+                <div>{controller.handedness} controller · {controller.tracking} grip pose</div>
+                <div className="font-mono text-xs text-muted">Position {meters(controller.position)}</div>
+                {controller.orientation && (
+                  <div className="font-mono text-xs text-muted">
+                    Quaternion {[controller.orientation.x, controller.orientation.y, controller.orientation.z, controller.orientation.w].map((value) => value.toFixed(3)).join(", ")}
+                  </div>
+                )}
+                <div className="font-mono text-xs text-muted">
+                  Buttons {controller.buttons.map((value) => value.toFixed(2)).join(", ") || "—"}
+                  {" · "}Axes {controller.axes.map((value) => value.toFixed(2)).join(", ") || "—"}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.2fr)]">
           <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/35 p-4">

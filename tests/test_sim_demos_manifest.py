@@ -149,7 +149,7 @@ def test_toy_dataset_refuses_case_alias_under_publication_lock(marker_hidden):
 )
 def test_an_unreadable_manifest_is_kept_aside_and_reported(content, capsys):
     path = _path("sim/corrupt")
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
     assert cli_sim._save_manifest("sim/corrupt", _run(1.0)) == path
     [backup] = path.parent.glob(f"{cli_sim.DEMOS_MANIFEST}.corrupt-*")
@@ -230,7 +230,7 @@ def test_concurrent_manifest_updates_hold_one_dataset_lock(monkeypatch):
 
 def test_an_unreadable_file_that_is_not_corrupt_is_left_alone(monkeypatch):
     path = _path("sim/locked")
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('{"runs": []}')
     monkeypatch.setattr(
         type(path), "read_text", lambda self, **kwargs: (_ for _ in ()).throw(PermissionError("no"))

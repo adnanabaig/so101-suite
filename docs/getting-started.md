@@ -1,5 +1,10 @@
 # Getting started
 
+For the complete new-owner path, use [Start here](start-here.md). It covers a
+fresh GitHub clone, your own hardware configuration, the full service stack,
+calibration, stops and a first reviewed episode. This page is the shorter
+software lifecycle walkthrough; its mock examples do not qualify real motion.
+
 A guided walkthrough of the full lifecycle. Everything here works in
 **mock mode** (`SO101_MOCK=1`) with no hardware. Real hardware uses the same
 UI through a non-reloading Suite server; owned real motion is not run from the

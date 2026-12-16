@@ -1,0 +1,19 @@
+servo (CAD) z 18.83..55.13 = 36.30 mm; jaw tops z 17.33; gear z 11.33..17.33
+seated cavity ceiling->face floor over the servo footprint: min 30.75 mm at [ 15.5 -14.3] (ceiling 52.53, floor 21.78); points with face floor under the servo: 222/1056
+carrier datum (lowest ceiling over the servo footprint) z 52.53
+CAD STS3215 seated, body (x < 44.5): span 32.00 in a 32.00 cavity at [ 31.5 -13.3] -> min total clearance 0.00 mm (top 0.00, bottom 0.00)
+CAD STS3215 seated, ears (x >= 44.5): span 32.00 in a 32.00 cavity at [ 44.5 -13.3] -> min total clearance 0.00 mm (top 0.00, bottom 0.00)
+the 36.30 overall CAD span includes the horn, which sits in the open gear region (no face floor under it)
+face-only limit: floor can drop to z 21.63 (face underside 20.43 + 1.2 skin) -> at most 0.00 mm more seated clearance; ear cavity could grow to 32.00 mm
+
+D = 37.5 mm (envelope 45 x 24.5 x 37.5 from the carrier datum down to z 15.03):
+  insertion along +x with the face removed: max carrier overlap 0.00 mm³ -> PASSES (split opens the throat)
+  same envelope seated against the installed face: 1701 mm³ overlap -> a 37.5 mm span seated needs the face floor at z 15.03: below the jaw tops (17.33) and gear top (17.33); not possible on the face alone
+  (would cut 222 footprint points, incl. 23 on the x 43-49 rack-rail band and 33 in the +X ear/boss zone)
+
+D = 40.5 mm (envelope 45 x 24.5 x 40.5 from the carrier datum down to z 12.03):
+  insertion along +x with the face removed: max carrier overlap 0.00 mm³ -> PASSES (split opens the throat)
+  same envelope seated against the installed face: 2032 mm³ overlap -> a 40.5 mm span seated needs the face floor at z 12.03: below the jaw tops (17.33) and gear top (17.33); not possible on the face alone
+  (would cut 222 footprint points, incl. 23 on the x 43-49 rack-rail band and 33 in the +X ear/boss zone)
+
+reading: if 36.66 / 37.5 include the horn, the split already passes it (horn and center screw sit in the open gear region; check_split with A/B/C confirms). If the motor BODY or EARS without the horn exceed the cavity above, the seated fit fails on any face-only change: measure the body/ear span along the horn axis without the horn.

@@ -287,7 +287,7 @@ def test_incomplete_discovery_rechecks_the_transaction_marker_after_scan(monkeyp
 
 def test_an_encoded_dataset_root_symlink_is_never_followed(tmp_path, monkeypatch):
     datasets = get_settings().datasets_dir
-    datasets.mkdir(parents=True)
+    datasets.mkdir(parents=True, exist_ok=True)
     outside = tmp_path / "outside"
     outside.mkdir()
     linked = datasets / "v2--u%2Flinked"

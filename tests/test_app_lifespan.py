@@ -73,6 +73,7 @@ def test_lifespan_always_shuts_down_manager_after_other_teardown_failures(
         raise RuntimeError("eval teardown failed")
 
     monkeypatch.setattr(app_module, "shutdown_executor", fail_agent_shutdown)
+    monkeypatch.setattr(app_module.models, "shutdown_rollout", lambda: calls.append("gpu.shutdown"))
     monkeypatch.setattr(app_module.eval, "shutdown_session", fail_eval_shutdown)
 
     async def run_lifespan() -> None:
@@ -90,6 +91,7 @@ def test_lifespan_always_shuts_down_manager_after_other_teardown_failures(
     assert calls == [
         "serving",
         "agent.shutdown",
+        "gpu.shutdown",
         "eval.shutdown",
         "trainer.shutdown",
         "manager.shutdown",

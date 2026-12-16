@@ -22,7 +22,7 @@ export default function EpisodeExplorer() {
         onSelect={(value) => update("view", value === "live" ? value : "")}
         tabs={[
           { id: "recordings", label: "Episode playback", panel: <RecordedInspection episodeId={episode} onEpisodeChange={(id) => update("episode", id)} /> },
-          { id: "live", label: "Live streams", panel: <LiveInspection /> },
+          { id: "live", label: "Live streams", panel: <LiveInspection showStreams /> },
         ]} />
     </div>
   );

@@ -41,12 +41,22 @@ def create_profile(root: Path, cameras: str) -> bool:
         raise RuntimeError("Refusing a symlinked .env; review it before launching real hardware.")
     if destination.exists():
         return False
-    content = (root / "config/rigs/so101.env.example").read_text(encoding="utf-8")
-    content = content.replace("/home/adnan/so101-suite", str(root))
-    content = content.replace("SO101_CAMERAS=\n", f"SO101_CAMERAS={cameras}\n")
-    content = content.replace(
-        "# Start without cameras; discover and identify them before enabling capture.",
-        "# Cameras discovered by stable path; camera_1/2 do not imply wrist/overview roles.",
+    template = (root / ".env.example").read_text(encoding="utf-8")
+    settings = {
+        "SO101_BACKEND": "real",
+        "SO101_MOCK": "0",
+        "SO101_CAMERAS": cameras,
+        "SO101_DATA_DIR": str(root / "data/real"),
+        "SO101_DATASETS_DIR": str(root / "datasets/real"),
+        "SO101_OUTPUTS_DIR": str(root / "outputs/real"),
+    }
+    content = (
+        "\n".join(
+            f"{key}={settings[key]}" if key in settings else line
+            for line in template.splitlines()
+            for key in (line.partition("=")[0],)
+        )
+        + "\n"
     )
     with tempfile.NamedTemporaryFile(dir=root, prefix=".env-start-", delete=False) as handle:
         temporary = Path(handle.name)
@@ -121,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Inspection only: no hardware opened and no server started.")
         return 0 if profile and namespace else 1
     if create_profile(ROOT, cameras):
-        print("Created private .env from the proposed rig profile; cameras have generic names.")
+        print("Created private .env from .env.example. Verify serial and camera roles.")
     else:
         print("Using existing .env unchanged (including its camera settings).")
     provision_namespace()

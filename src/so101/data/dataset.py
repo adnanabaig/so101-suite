@@ -561,7 +561,7 @@ def _read_fallback(root: Path) -> DatasetInfo | None:
         return None
     try:
         frames = int(meta["total_frames"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, OverflowError, TypeError, ValueError):
         frames = 0
         for ep in sorted(root.glob("episode_*")):
             try:
@@ -579,7 +579,7 @@ def _read_fallback(root: Path) -> DatasetInfo | None:
     try:
         episodes = int(meta.get("episodes", 0))
         fps = int(meta.get("fps", 30))
-    except (TypeError, ValueError) as exc:
+    except (OverflowError, TypeError, ValueError) as exc:
         log.warning("skipping fallback dataset with invalid counters %s: %s", meta_path, exc)
         return None
     repo_id = str(meta.get("repo_id", root.name))

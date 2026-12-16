@@ -1,23 +1,35 @@
 # Robot error codes
 
-The **Errors** button beside Halt and E-stop shows service lights, the saved
-preflight and its timestamp, and the original error messages. Run a fresh
-preflight from this panel after reconnecting hardware. Service health and
-motion readiness have separate checks.
+The **Errors** banner beside Halt and E-stop appears when there are active
+faults. Expand it for the current error codes, messages, recovery guidance,
+and service journal excerpts. The banner clears as the conditions clear.
 
-Expand **Journal** on a failed or degraded unit in the local dashboard. The
-CLI reports the service checks through `./services status`. For full history,
-use `journalctl --user -u <unit> -b`. Diagnostics retains device inventory,
-fault recovery, and audit export.
+The orchestrator checks the real arm automatically while idle. The server
+checks again when an operator requests teleop. Critical faults block the
+start, and noncritical warnings remain visible without blocking motion.
+During follower maintenance, the UI and camera services can be online while
+preflight reports the missing arm.
+
+Recoverable faults can clear while the stack remains up once the cause is
+resolved and a fresh check passes. A failed or stopped required service can
+require a supervised restart. If torque is unconfirmed, use the physical
+cutoff and the existing recovery flow. Restarting the stack does not clear a
+persisted safety latch.
+
+For failed or degraded units, expand the unit's **Journal** details in the local
+dashboard. The CLI reports the same checks through `./services status`. Full
+service history is available through `journalctl --user -u <unit> -b`. The
+Diagnostics page retains device inventory, fault recovery, and the audit export.
 
 ## Codes emitted today
 
 | Code | What the suite observed |
 | --- | --- |
 | `serial_port_unavailable` | The serial-port preflight check flagged a problem. Read the check message for the device and cause. |
-| `motor_bus_check_failed` | The preflight motor check reported a failure, warning, or blocking skip. |
+| `motor_communication_fault` | The preflight motor-bus check reported a failure, warning, or blocking skip. |
 | `motor_voltage_check_failed`, `motor_temperature_check_failed` | Preflight found a voltage or temperature issue, or could not obtain the corresponding readings. |
-| `actuator_firmware_check_failed`, `motor_calibration_check_failed` | Preflight flagged the firmware or calibration check. The detailed result identifies the condition. |
+| `actuator_firmware_mismatch`, `motor_calibration_check_failed` | Preflight flagged the firmware or calibration check. The detailed result identifies the condition. |
+| `automatic_preflight_unavailable` | The automatic check failed to complete or its result expired while the arm was idle. |
 | `startup_self_test_failed` | Another preflight check reported a failure, warning, or blocking skip. |
 | `camera_stall` | A required camera reported a frame timeout. The log identifies the camera. |
 | `camera_feed_unavailable` | A required camera has no fresh frames. The relay message gives any known cause. |
@@ -25,7 +37,7 @@ fault recovery, and audit export.
 | `service_failed`, `service_offline`, `service_transition`, `service_status_unavailable` | Systemd reported failure, a stopped or missing unit, a transition, or an unavailable service state. |
 | `motor_api_unavailable` | The motor service is active but the real motor API is unavailable. |
 | `software_estop_latched`, `torque_off_unconfirmed` | The suite reports a software stop latch or could not confirm torque off. |
-| `runtime_fault`, `safety_action_alert`, `robot_audit_error` | The runtime, safety interface, or recorded audit reported an error. The accompanying message identifies what happened. |
+| `runtime_fault` | The robot manager has an active runtime fault. The message identifies the condition. |
 
 ## Reserved taxonomy
 

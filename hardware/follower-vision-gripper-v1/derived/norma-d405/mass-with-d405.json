@@ -1,0 +1,130 @@
+{
+  "total_g": 223.3,
+  "com_mm_step_frame": [
+    8.1,
+    -2.5,
+    34.3
+  ],
+  "com_below_horn_face_mm": 28.5,
+  "com_offset_from_roll_axis_mm": 16.7,
+  "items": [
+    {
+      "part": "base",
+      "mass_g": 40.9,
+      "com_mm": [
+        24.9,
+        -2.5,
+        29.8
+      ]
+    },
+    {
+      "part": "shield_a",
+      "mass_g": 2.5,
+      "com_mm": [
+        24.8,
+        22.6,
+        38.8
+      ]
+    },
+    {
+      "part": "shield_b",
+      "mass_g": 2.5,
+      "com_mm": [
+        24.8,
+        -27.6,
+        38.8
+      ]
+    },
+    {
+      "part": "wiring_bracket",
+      "mass_g": 0.2,
+      "com_mm": [
+        57.5,
+        -2.6,
+        55.3
+      ]
+    },
+    {
+      "part": "jaw_a",
+      "mass_g": 14.5,
+      "com_mm": [
+        22.6,
+        -30.0,
+        0.1
+      ]
+    },
+    {
+      "part": "jaw_b",
+      "mass_g": 14.5,
+      "com_mm": [
+        27.0,
+        24.9,
+        0.1
+      ]
+    },
+    {
+      "part": "gear",
+      "mass_g": 2.8,
+      "com_mm": [
+        24.8,
+        -2.5,
+        14.3
+      ]
+    },
+    {
+      "part": "STS3215 servo (reuse motor 6)",
+      "mass_g": 55.0,
+      "com_mm": [
+        37.7,
+        -2.5,
+        35.9
+      ]
+    },
+    {
+      "part": "idler + servo horn",
+      "mass_g": 6.0,
+      "com_mm": [
+        24.8,
+        -2.5,
+        37.0
+      ]
+    },
+    {
+      "part": "9x M3x8 + 6x M2x6",
+      "mass_g": 6.0,
+      "com_mm": [
+        24.8,
+        -2.5,
+        40.0
+      ]
+    },
+    {
+      "part": "D405 adapter (slicer est.)",
+      "mass_g": 16.4,
+      "com_mm": [
+        -18.2,
+        -2.5,
+        53.9
+      ]
+    },
+    {
+      "part": "RealSense D405 (vendor 58-60 g)",
+      "mass_g": 60.0,
+      "com_mm": [
+        -36.7,
+        -2.5,
+        46.5
+      ]
+    },
+    {
+      "part": "2x M3x8 + 2x M3x6",
+      "mass_g": 2.0,
+      "com_mm": [
+        0.0,
+        -2.5,
+        37.7
+      ]
+    }
+  ],
+  "note": "Estimates: slicer (printed), typical/vendor (bought). Excludes USB cable. Gripper-only figures in fit-and-mass.json."
+}

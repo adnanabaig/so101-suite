@@ -1,0 +1,10 @@
+[Unit]
+Description=SO101 visualization services
+PartOf=so101-suite.target
+Wants=so101-foxglove.service so101-cad-review.service
+After=so101-foxglove.service so101-cad-review.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/true
+RemainAfterExit=yes

@@ -101,7 +101,7 @@ function card() {
 
 function robotContextTile() {
   const label = screen.getByText("Robot context");
-  return label.closest("div.rounded-2xl") as HTMLElement;
+  return label.closest("div.rounded-xl") as HTMLElement;
 }
 
 async function approve() {

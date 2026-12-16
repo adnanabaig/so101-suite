@@ -48,8 +48,10 @@ from typing import Any, TextIO
 from fastapi import APIRouter, HTTPException
 
 from ...atomic_io import fsync_directory
+from ...capture_activity import capture_activity
 from ...config import get_settings
 from ...eval.evaluator import EvalReport
+from ...eval.gpu_trial import GpuTrial, GpuTrialConfig
 from ...policy.checkpoint import (
     ModelNotFoundError,
     PolicyBackendError,
@@ -58,6 +60,18 @@ from ...policy.checkpoint import (
     resolve_control_fps,
 )
 from ...policy.server import load_policy
+from ..gpu_runner import ESTOP_ERROR as ESTOP_ERROR
+from ..gpu_runner import (
+    POLL_S,
+    admission_lock,
+    gpu_ready_problem,
+    gpu_runner_paths,
+    gpu_trial_config,
+    motion_block,
+    outcome_details,
+    supervise_trial,
+)
+from ..mcap_sessions import recorder_status
 from ..robot_manager import ControlRejected, RobotManager, get_manager
 from ..schemas import Ack, EvalContinueRequest, EvalScoreRequest, EvalState, StartEvalRequest
 from ..store import get_store
@@ -70,10 +84,8 @@ router = APIRouter(prefix="/api/eval", tags=["eval"])
 # thread receives the policy already loaded by /start). The trial clock starts
 # at that action, so loading never eats into max_seconds (data-B13).
 FIRST_ACTION_TIMEOUT_S = 120.0
-POLL_S = 0.05
 STOP_JOIN_S = 5.0
 
-ESTOP_ERROR = "E-stop engaged"
 OPERATOR_STOP_ERROR = "stopped by operator"
 SHUTDOWN_ERROR = "server shutdown"
 
@@ -137,15 +149,6 @@ def _optional_event(
         log.error(problem)
         return problem
     return None
-
-
-def _motion_block(manager: RobotManager) -> str:
-    """Why autonomous motion must not run now (E-stop or fault), else ``""``."""
-
-    if manager.guard.estopped:
-        return ESTOP_ERROR
-    fault = manager.fault
-    return f"runtime fault: {fault}" if fault else ""
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
@@ -239,6 +242,7 @@ class _EvalSession:
         self._score_record_error = ""
         self._score_abort_error = ""
         self._continue = threading.Event()
+        self._gpu_stop = threading.Event()
         self._rollout_start_finished = threading.Event()
         self._rollout_start_finished.set()
         self._thread: threading.Thread | None = None
@@ -269,10 +273,16 @@ class _EvalSession:
         self._rollout_running = False
         self._finished = True
         self._journal: _Journal | None = None
+        self.runner = "cpu"
+        self._gpu: GpuTrialConfig | None = None
+        self._last_failure_mode: str | None = None
+        self._gpu_last: dict[str, Any] = {}
+        # Tests replace this to run GPU trials without a child process.
+        self.gpu_trial_factory: Any = GpuTrial
 
     # --- start -------------------------------------------------------------
     def _check_ready(self, manager: RobotManager, operator_id: str) -> None:
-        block = _motion_block(manager)
+        block = motion_block(manager)
         if block:
             raise RuntimeError(f"cannot start an eval: {block}")
         if manager.mode.value != "idle":
@@ -288,7 +298,23 @@ class _EvalSession:
         thread = self._thread
         return self.active or self._starting or bool(thread and thread.is_alive())
 
+    def busy(self) -> bool:
+        with self._lock:
+            return self._busy()
+
     def start(self, req: StartEvalRequest) -> None:
+        from .models import gpu_rollout_active
+
+        if not admission_lock.acquire(blocking=False):
+            raise RuntimeError("another policy start is in progress")
+        try:
+            if gpu_rollout_active():
+                raise RuntimeError("a Models GPU rollout is active")
+            self._start(req)
+        finally:
+            admission_lock.release()
+
+    def _start(self, req: StartEvalRequest) -> None:
         if req.n_episodes <= 0 or req.n_episodes > 1000:
             raise RuntimeError("n_episodes must be between 1 and 1000")
         # Written so NaN fails it too: every comparison with NaN is False.
@@ -319,15 +345,27 @@ class _EvalSession:
             except (PolicyBackendError, ValueError) as exc:
                 raise EvalStartError(422, str(exc)) from exc
 
-            # Load before any motion (data-B13): a bad checkpoint is a client
-            # error, not a runtime fault latched by the rollout thread. Keep
-            # this instance and reset it for each trial; never load per trial.
-            try:
-                policy = load_policy(info.path, task=info.task)
-            except Exception as exc:
-                raise EvalStartError(
-                    422, f"could not load policy from {str(info.path)!r}: {exc}"
-                ) from exc
+            gpu: GpuTrialConfig | None = None
+            policy: Any = None
+            if req.runner == "gpu":
+                if info.policy_type != "act":
+                    raise EvalStartError(
+                        422, "the GPU evaluation runner requires an ACT checkpoint"
+                    )
+                gpu = self._gpu_config(req, info.path, fps)
+                problem = gpu_ready_problem(manager)
+                if problem:
+                    raise RuntimeError(f"cannot start GPU evaluation: {problem}")
+            else:
+                # Load before any motion (data-B13): a bad checkpoint is a client
+                # error, not a runtime fault latched by the rollout thread. Keep
+                # this instance and reset it for each trial; never load per trial.
+                try:
+                    policy = load_policy(info.path, task=info.task)
+                except Exception as exc:
+                    raise EvalStartError(
+                        422, f"could not load policy from {str(info.path)!r}: {exc}"
+                    ) from exc
             with self._lock:
                 if self._start_cancelled:
                     raise RuntimeError("eval start was cancelled by a stop request")
@@ -344,10 +382,25 @@ class _EvalSession:
                     ),
                     source=active_backend(),
                     safety_generation=start_generation,
+                    gpu=gpu,
                 )
         finally:
             with self._lock:
                 self._starting = False
+
+    def _gpu_config(self, req: StartEvalRequest, checkpoint: Path, fps: int) -> GpuTrialConfig:
+        try:
+            return gpu_trial_config(
+                gpu_runner_paths(),
+                checkpoint,
+                fps,
+                max_seconds=req.max_seconds,
+                max_step_deg=req.max_step_deg,
+                n_action_steps=req.n_action_steps,
+                temporal_ensemble_coeff=req.temporal_ensemble_coeff,
+            )
+        except ValueError as exc:
+            raise EvalStartError(422, str(exc)) from exc
 
     def _begin(
         self,
@@ -361,8 +414,14 @@ class _EvalSession:
         privileged_state: bool,
         source: str,
         safety_generation: tuple[int, int, int],
+        gpu: GpuTrialConfig | None = None,
     ) -> None:
         # Caller holds the lock.
+        self.runner = "gpu" if gpu is not None else "cpu"
+        self._gpu = gpu
+        self._gpu_stop.clear()
+        self._gpu_last = {}
+        self._last_failure_mode = None
         self._started_at = time.time()
         self._session_id = uuid.uuid4().hex[:12]
         self._stem = f"eval_{int(self._started_at * 1000)}_{self._session_id}"
@@ -409,6 +468,7 @@ class _EvalSession:
                 task=task,
                 source=source,
                 label=label,
+                runner=self.runner,
             )
             _required_event(
                 "eval.start_requested",
@@ -491,14 +551,25 @@ class _EvalSession:
             if self._stop_reason:
                 return self._stop_reason
             expected_generation = self._safety_generation
-        block = _motion_block(manager)
+        block = motion_block(manager)
         if block:
             return block
-        if (
-            expected_generation is not None
-            and manager.safety_authority_generation() != expected_generation
-        ):
-            return "safety/control authority changed during evaluation"
+        if self.runner == "gpu":
+            try:
+                manager.require_operator_heartbeat(self.operator_id)
+            except ControlRejected as exc:
+                return str(exc)
+        if expected_generation is not None:
+            current = manager.safety_authority_generation()
+            if self.runner == "gpu":
+                # A GPU trial's own lease, its release (a Halt) and the Home
+                # that follows change control authority by design; any E-stop
+                # or fault still aborts. The trial's client stops on a Halt
+                # or E-stop by itself (its next command is refused).
+                if current[:2] != expected_generation[:2]:
+                    return "an E-stop or fault happened during evaluation"
+            elif current != expected_generation:
+                return "safety/control authority changed during evaluation"
         return ""
 
     def _wait(self, event: threading.Event, manager: RobotManager) -> str:
@@ -543,6 +614,13 @@ class _EvalSession:
         if interrupted:
             trial["interrupted"] = interrupted
         with self._lock:
+            if success is False and self._last_failure_mode:
+                trial["failure_mode"] = self._last_failure_mode
+            if self._gpu is not None:
+                trial["runner"] = "gpu"
+                if self._gpu_last:
+                    trial["gpu"] = dict(self._gpu_last)
+                    self._gpu_last = {}
             if self._finished:
                 raise EvalPersistenceError(
                     "evaluation finished before the trial result could be journaled"
@@ -574,6 +652,12 @@ class _EvalSession:
         cause = self._abort_cause(manager)
         if cause:
             return cause
+        if self._gpu is not None:
+            cause, duration = self._run_gpu_trial(manager, number)
+            if cause:
+                self._record(number, None, duration, interrupted=cause)
+                return cause
+            return self._score_and_reset(manager, number, duration)
         seq0 = manager.telemetry().get("sample_seq")
         started = time.monotonic()
         policy = self._policy
@@ -629,6 +713,86 @@ class _EvalSession:
         if cause:
             self._record(number, None, duration, interrupted=cause)
             return cause
+        return self._score_and_reset(manager, number, duration)
+
+    def _run_gpu_trial(self, manager: RobotManager, number: int) -> tuple[str, float]:
+        """Run one trial in the CUDA client; return (abort cause or "", duration)."""
+
+        problem = gpu_ready_problem(manager)
+        if problem:
+            return problem, 0.0
+        if self._source != "real":
+            return self._run_gpu_client(manager, number)
+        data_dir = manager.settings.data_dir
+        recorder = recorder_status(data_dir)
+        if not recorder.get("service_ready") or recorder.get("active"):
+            return "the MCAP recorder must be ready and idle before a GPU trial", 0.0
+        label = f"GPU eval {self._session_id} trial {number}"
+        with capture_activity(data_dir, "diagnostic", label) as capture:
+            capture_id = capture["id"]
+            deadline = time.monotonic() + 5.0
+            while True:
+                cause = self._abort_cause(manager)
+                if cause:
+                    return cause, 0.0
+                state = recorder_status(data_dir)
+                if state.get("activity_id") == capture_id and state.get("recording"):
+                    break
+                if time.monotonic() >= deadline:
+                    return "GPU trial stopped before motion: MCAP recorder did not open", 0.0
+                self._gpu_stop.wait(POLL_S)
+            cause, duration = self._run_gpu_client(manager, number, capture_id=capture_id)
+
+        # Wait until the recorder has closed the file before allowing a score.
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            state = recorder_status(data_dir)
+            if state.get("closed_activity_id") == capture_id and state.get("last_completed_path"):
+                with self._lock:
+                    self._gpu_last["mcap"] = state["last_completed_path"]
+                    self._gpu_last["capture_id"] = capture_id
+                return cause, duration
+            time.sleep(POLL_S)
+        return cause or "GPU trial MCAP did not finalize", duration
+
+    def _run_gpu_client(
+        self, manager: RobotManager, number: int, *, capture_id: str | None = None
+    ) -> tuple[str, float]:
+        gpu = self._gpu
+        if gpu is None:
+            raise RuntimeError("GPU runner was not configured")
+        trial = self.gpu_trial_factory(
+            gpu, get_settings().outputs_dir, f"{self._stem}_trial{number:03d}"
+        )
+        with self._lock:
+            if self._stop_reason:
+                return self._stop_reason, 0.0
+            self._rollout_running = True
+
+        def abort() -> str:
+            cause = self._abort_cause(manager)
+            if not cause and capture_id is not None:
+                state = recorder_status(manager.settings.data_dir)
+                if state.get("activity_id") != capture_id or not state.get("recording"):
+                    return "GPU trial capture was lost"
+            return cause
+
+        try:
+            outcome = supervise_trial(trial, gpu, abort, self._gpu_stop)
+        finally:
+            with self._lock:
+                self._rollout_running = False
+        with self._lock:
+            self._gpu_last = outcome_details(outcome)
+        cause = self._abort_cause(manager)
+        if cause:
+            return cause, outcome.duration_s
+        if not outcome.completed:
+            return f"GPU trial did not finish: {outcome.stop_reason}", outcome.duration_s
+        return "", outcome.duration_s
+
+    def _score_and_reset(self, manager: RobotManager, number: int, duration: float) -> str:
+        """Wait for the operator's score, record it, then the workspace-reset gate."""
 
         with self._lock:
             # Clear before publishing awaiting_score so a score is never lost.
@@ -726,6 +890,7 @@ class _EvalSession:
             max_seconds=self.max_seconds,
             session_id=self._session_id,
             started_at=self._started_at,
+            runner=self.runner,
         )
         return payload
 
@@ -846,7 +1011,7 @@ class _EvalSession:
         except ControlRejected as exc:
             raise RuntimeError(str(exc)) from exc
 
-    def score(self, operator_id: str, success: bool) -> None:
+    def score(self, operator_id: str, success: bool, failure_mode: str | None = None) -> None:
         with self._lock:
             if not self.active or self.phase != "awaiting_score":
                 raise RuntimeError("not awaiting a score")
@@ -877,6 +1042,7 @@ class _EvalSession:
             self._score_record_error = ""
             self._score_abort_error = ""
             self._last_success = success
+            self._last_failure_mode = (failure_mode or "").strip() or None
             self._score.set()
             recorded = self._score_recorded
         # Do not acknowledge a score until its trial line is fsynced. The arm
@@ -905,6 +1071,10 @@ class _EvalSession:
                 self._continue.set()
                 raise RuntimeError(f"cannot continue: {cause}")
             episode = self.episode
+            if self._gpu is not None:
+                problem = gpu_ready_problem(get_manager())
+                if problem:
+                    raise RuntimeError(f"cannot continue yet: {problem}")
             _required_event(
                 "eval.continue_requested",
                 f"operator requested continuation after episode {episode}",
@@ -912,6 +1082,11 @@ class _EvalSession:
             )
             # The durable write can outlive a heartbeat or race a stop.
             self._require_operator(operator_id)
+            if self._gpu is not None:
+                # The last trial ended in a Halt; the next one starts from rest.
+                problem = gpu_ready_problem(get_manager())
+                if problem:
+                    raise RuntimeError(f"cannot continue yet: {problem}")
             cause = self._abort_cause(get_manager())
             if cause:
                 self._stop_reason = cause
@@ -936,9 +1111,13 @@ class _EvalSession:
                 self._stop_reason = reason
             thread = self._thread
             rollout_running = self._rollout_running
+            gpu = self._gpu is not None
+            # The trial thread owns the child process. Wake it immediately to
+            # send SIGINT and let the lease client perform its owner-scoped Halt.
+            self._gpu_stop.set()
             self._score.set()
             self._continue.set()
-        if rollout_running:
+        if rollout_running and not gpu:
             manager = get_manager()
             while True:
                 saw_live_loop = manager.mode.value == "rollout"
@@ -952,7 +1131,7 @@ class _EvalSession:
                     break
                 self._rollout_start_finished.wait(POLL_S)
         if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=STOP_JOIN_S)
+            thread.join(timeout=STOP_JOIN_S + (5.0 if gpu else 0.0))
             if thread.is_alive():
                 # The session thread is wedged (e.g. in a hung driver call):
                 # save what was scored rather than lose it.
@@ -983,6 +1162,8 @@ class _EvalSession:
                 task=self.task,
                 fps=self.fps,
                 error=self.error,
+                runner=self.runner,
+                gpu_available=gpu_runner_paths() is not None,
             )
 
 
@@ -1028,7 +1209,7 @@ def state() -> EvalState:
 @router.post("/score", response_model=EvalState)
 def score(req: EvalScoreRequest) -> EvalState:
     try:
-        _session.score(req.operator_id, req.success)
+        _session.score(req.operator_id, req.success, req.failure_mode)
     except EvalPersistenceError as exc:
         raise HTTPException(503, str(exc)) from exc
     except RuntimeError as exc:

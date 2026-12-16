@@ -24,7 +24,9 @@ def cached_pose(arm: str) -> dict[str, Any] | None:
         return copy.deepcopy(_poses.get(arm))
 
 
-def read_calibration_pose(bus: Any, calibration: dict[str, Any]) -> dict[str, Any]:
+def read_calibration_pose(
+    bus: Any, calibration: dict[str, Any], *, gripper_closed_tolerance_ticks: int = 0
+) -> dict[str, Any]:
     observation: dict[str, float] = {}
     joints = {}
     for motor_id, joint in enumerate(JOINT_NAMES, 1):
@@ -45,18 +47,23 @@ def read_calibration_pose(bus: Any, calibration: dict[str, Any]) -> dict[str, An
         issues = []
         for field, actual in registers.items():
             if actual != reference[field]:
-                issues.append(f"{field} differs from installed calibration")
+                issues.append(f"{field} reads {actual}, installed value is {reference[field]}")
         low, high = reference["range_min"], reference["range_max"]
+        sample_min = max(0, low - gripper_closed_tolerance_ticks) if joint == "gripper" else low
         valid_value = (
             isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
         )
         if not (0 <= low < high <= 4095 and high - low >= 100):
             issues.append("Installed encoder range is invalid")
-        elif not valid_value or not low <= value <= high:
-            issues.append("Current encoder reading is outside the installed range")
+        elif not valid_value:
+            issues.append("encoder reading is invalid")
+        elif not sample_min <= value <= high:
+            issues.append(f"encoder reads {value} ticks, outside the installed {low}–{high} range")
+            if sample_min < low:
+                issues.append(f"read-only close acceptance starts at {sample_min} ticks")
         if not issues:
             observation[f"{joint}.pos"] = (
-                (value - low) * 100 / (high - low)
+                (max(low, value) - low) * 100 / (high - low)
                 if joint == "gripper"
                 else (value - (low + high) / 2) * 360 / 4095
             )
@@ -67,6 +74,8 @@ def read_calibration_pose(bus: Any, calibration: dict[str, Any]) -> dict[str, An
             "range_max": high,
             "issues": issues,
         }
+        if sample_min < low:
+            joints[joint]["read_only_min"] = sample_min
     for joint in JOINT_NAMES:
         if bus.read("Torque_Enable", joint, normalize=False) != 0:
             raise ValueError(f"{joint}: torque changed during pose read; result discarded")

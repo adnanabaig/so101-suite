@@ -1,7 +1,8 @@
 [Unit]
 Description=SO101 local Foxglove camera and saved calibration viewer
-After=so101-arm-camera.service so101-camera-1.service so101-camera-2.service
-Wants=so101-arm-camera.service so101-camera-1.service so101-camera-2.service
+PartOf=so101-visualization.service
+After=so101-camera.service
+Wants=so101-camera.service
 
 [Service]
 Type=simple

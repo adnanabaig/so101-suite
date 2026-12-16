@@ -1,0 +1,14 @@
+{
+  "part_name": "norma_front_horn_base",
+  "material": "Kingroon PETG",
+  "description": "Revise the Norma pgripper servo mount so motor 6 can be installed with the front drive horn attached.",
+  "inputs_pending_mm": {
+    "installed_horn_outside_diameter": null,
+    "installed_horn_projection_from_servo_case": null
+  },
+  "constraints": [
+    "Keep the motor seating depth, gear axis, gear mesh, wrist interface, and wire route.",
+    "Preserve both servo retention screws. If the horn insertion path crosses the screw supports, retain their function with a removable, positively seated keeper.",
+    "Check the actual horn hole pattern and axial gear location before releasing the geometry for a physical print."
+  ]
+}

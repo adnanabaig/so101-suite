@@ -109,7 +109,7 @@ def test_sim_fields_from_the_environment(env):
         {"sim_cameras": "front,side"},
         {"sim_image_size": "320"},
         {"sim_image_size": "15x240"},
-        {"sim_image_size": "1281x960"},
+        {"sim_image_size": "1921x1080"},
         {"sim_seed": "zero"},
         {"sim_seed": "-1"},
     ],
@@ -134,13 +134,16 @@ def test_a_negative_sim_seed_fails_at_startup_not_at_first_use(env):
         ("64X48", (64, 48)),
         (" 16x16 ", (16, 16)),
         ("1280x960", (1280, 960)),
+        ("1920x1080", (1920, 1080)),
     ],
 )
 def test_parse_image_size(text, size):
     assert parse_image_size(text) == size
 
 
-@pytest.mark.parametrize("text", ["", "320", "320x", "x240", "axb", "64x48x3", "15x16", "1280x961"])
+@pytest.mark.parametrize(
+    "text", ["", "320", "320x", "x240", "axb", "64x48x3", "15x16", "1920x1081"]
+)
 def test_parse_image_size_rejects(text):
     with pytest.raises(ValueError, match="image size"):
         parse_image_size(text)

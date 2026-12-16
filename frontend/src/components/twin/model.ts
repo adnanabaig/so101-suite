@@ -25,6 +25,25 @@ export interface TwinModel {
   joint_map: Record<string, { mjcf_joint: string; scale: number; offset: number }>;
 }
 
+const MODEL_02_MESHES = {
+  "model02-wrist-bracket": "/assets/rig-models/model-02/wrist-bracket.stl",
+  "model02-d405-housing": "/assets/rig-models/model-02/d405-housing.stl",
+};
+
+export function withD405Mount(model: TwinModel): TwinModel {
+  const meshes: ModelGeom[] = [
+    { kind: "mesh", mesh: "model02-wrist-bracket", pos: [0, 0, 0], quat: [1, 0, 0, 0], rgba: [0.78, 0.78, 0.76, 1] },
+    { kind: "mesh", mesh: "model02-d405-housing", pos: [0, 0, 0], quat: [1, 0, 0, 0], rgba: [0.07, 0.07, 0.08, 1] },
+  ];
+  return {
+    ...model,
+    meshes: { ...model.meshes, ...MODEL_02_MESHES },
+    // The CAD registration already puts both meshes in gripper coordinates.
+    // The camera_mount child has the same frame and rotates with wrist roll.
+    bodies: model.bodies.map((body) => body.name === "camera_mount" ? { ...body, geoms: meshes } : body),
+  };
+}
+
 export function quaternionWxyz(quat: Wxyz): Quaternion {
   return new Quaternion(quat[1], quat[2], quat[3], quat[0]);
 }

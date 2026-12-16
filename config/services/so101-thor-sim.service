@@ -1,0 +1,11 @@
+[Unit]
+Description=SO-101 Thor MuJoCo workstation
+
+[Service]
+Type=simple
+ExecStart=%h/so101-thor-smoke/sim-runtime/thor-sim serve --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=default.target

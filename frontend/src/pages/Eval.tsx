@@ -171,6 +171,11 @@ export default function Eval() {
   const [modelPath, setModelPath] = useState("");
   const [episodesText, setEpisodesText] = useState("10");
   const [secondsText, setSecondsText] = useState("30");
+  const [runner, setRunner] = useState<"cpu" | "gpu">("cpu");
+  const [chunkSteps, setChunkSteps] = useState("");
+  const [ensemble, setEnsemble] = useState("");
+  const [slew, setSlew] = useState("6");
+  const [failureMode, setFailureMode] = useState("");
   const [runFields, setRunFields] = useState<RunFields>(EMPTY_RUN_FIELDS);
   const [busy, setBusy] = useState<BusyAction | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -179,6 +184,13 @@ export default function Eval() {
   const validation = parseRunOverrides(selectedModel, runFields);
   const nEpisodes = parseEpisodes(episodesText);
   const maxSeconds = parseSeconds(secondsText);
+  const gpu = runner === "gpu";
+  const stepsValue = chunkSteps.trim() ? Number(chunkSteps) : undefined;
+  const ensembleValue = ensemble.trim() ? Number(ensemble) : undefined;
+  const slewValue = Number(slew);
+  const gpuInputsValid = (stepsValue === undefined || (Number.isInteger(stepsValue) && stepsValue >= 1 && stepsValue <= 1000))
+    && (ensembleValue === undefined || (ensembleValue > 0 && ensembleValue <= 1))
+    && slewValue > 0 && slewValue <= 6 && (ensembleValue === undefined || stepsValue === undefined || stepsValue === 1);
 
   const active = state?.active ?? false;
   const phase = state?.phase ?? "idle";
@@ -197,6 +209,8 @@ export default function Eval() {
     ...(nEpisodes === null ? [`Episodes must be a whole number from 1 to ${MAX_EPISODES}.`] : []),
     ...(maxSeconds === null ? [`Seconds per episode must be above 0 and at most ${MAX_EPISODE_SECONDS}.`] : []),
     ...(!validation.ok ? [validation.error] : []),
+    ...(gpu && !state?.gpu_available ? ["The GPU runner is unavailable."] : []),
+    ...(gpu && !gpuInputsValid ? ["Check the GPU inference options. Temporal ensembling requires a one-step horizon."] : []),
   ];
   const blockers = [...safetyBlockers, ...formBlockers];
   // Re-checked after the confirmation dialog: the robot may have changed meanwhile.
@@ -261,7 +275,9 @@ export default function Eval() {
       return;
     }
     await run("start", async () => {
-      await startEval({ model_path: modelPath, n_episodes: nEpisodes, max_seconds: maxSeconds, ...overrides });
+      await startEval({ model_path: modelPath, n_episodes: nEpisodes, max_seconds: maxSeconds, ...overrides,
+        ...(gpu ? { runner, n_action_steps: stepsValue, temporal_ensemble_coeff: ensembleValue, max_step_deg: slewValue } : {}),
+      });
       refresh();
     });
   };
@@ -273,7 +289,10 @@ export default function Eval() {
     });
 
   const score = (success: boolean) =>
-    run("score", async () => adopt(await scoreEval(success)), true);
+    run("score", async () => {
+      adopt(await scoreEval(success, success ? undefined : failureMode.trim() || undefined));
+      setFailureMode("");
+    }, true);
 
   const next = () => run("continue", async () => adopt(await continueEval()), true);
 
@@ -283,12 +302,9 @@ export default function Eval() {
       <h1 className="text-2xl font-bold tracking-tight">Evaluation</h1>
 
       <div className="rounded-xl border border-cyan-400/15 bg-cyan-400/[0.04] px-4 py-3 text-xs leading-relaxed text-slate-400">
-        Evaluations run as an internally supervised, single-owner policy loop. They are blocked while an
-        external browser or agent lease owns the arm or E-stop is latched. The loop connects the follower when
-        it starts. Keep this page open and visible for the whole evaluation: this tab&apos;s heartbeat is what the
-        server checks before it starts a trial or accepts a score or the next episode. Leaving the page or hiding
-        the tab stops the heartbeat; the running trial then stops within about 2 s and the evaluation aborts.
-        An E-stop or fault also aborts it, and resetting does not resume it.
+        Evaluation requires an idle robot with no external control lease and no latched E-stop. Keep this page
+        open and visible throughout the session. Losing this tab&apos;s heartbeat, a fault, or E-stop ends the evaluation.
+        {gpu || state?.runner === "gpu" ? " CUDA trials require Home and a ready MCAP recorder. Each trial releases its control lease to Halt." : ""}
       </div>
 
       <Card title="Start evaluation">
@@ -348,6 +364,19 @@ export default function Eval() {
             )}
           </Field>
         </div>
+        {(state?.gpu_available || gpu) && <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <Field label="Evaluation runner">{(props) => (
+            <select {...props} value={runner} onChange={(event) => setRunner(event.target.value === "gpu" ? "gpu" : "cpu")} className={INPUT_CLASS}>
+              <option value="cpu">Server rollout</option>
+              <option value="gpu" disabled={!state?.gpu_available}>CUDA ACT · control lease</option>
+            </select>
+          )}</Field>
+          {gpu && <>
+            <Field label="Action steps">{(props) => <input {...props} type="number" min={1} max={1000} step={1} value={chunkSteps} onChange={(event) => setChunkSteps(event.target.value)} placeholder="Checkpoint default" className={INPUT_CLASS} />}</Field>
+            <Field label="Temporal ensemble coefficient">{(props) => <input {...props} type="number" min={0} max={1} step="any" value={ensemble} onChange={(event) => setEnsemble(event.target.value)} placeholder="Off" className={INPUT_CLASS} />}</Field>
+            <Field label="Joint step cap (° per command)">{(props) => <input {...props} type="number" min={0} max={6} step="any" value={slew} onChange={(event) => setSlew(event.target.value)} className={INPUT_CLASS} />}</Field>
+          </>}
+        </div>}
         {selectedModel && (
           <div className="mt-4">
             <PolicyRunFields
@@ -393,7 +422,7 @@ export default function Eval() {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <StatusPill label="episode" value={`${state?.episode ?? 0}/${state?.n_episodes ?? 0}`} tone="info" />
-            <StatusPill label="successes" value={state?.successes ?? 0} tone="ok" />
+            <StatusPill label="successes" value={`${state?.successes ?? 0}/${state?.n_episodes ?? 0}`} tone="ok" />
             {typeof state?.scored === "number" && <StatusPill label="scored" value={state.scored} tone="neutral" />}
             {typeof state?.interrupted === "number" && (
               <StatusPill
@@ -430,6 +459,9 @@ export default function Eval() {
               <p className="mb-4 text-center text-sm font-medium text-amber-200">
                 Score episode {state?.episode ?? 0}
               </p>
+              <Field label="Failure mode (optional)">{(props) => (
+                <input {...props} value={failureMode} maxLength={200} onChange={(event) => setFailureMode(event.target.value)} className={INPUT_CLASS} />
+              )}</Field>
               <div className="flex justify-center gap-4">
                 <button
                   type="button"

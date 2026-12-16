@@ -33,6 +33,9 @@ the G15 remains the sole command/safety authority and must Halt on a stale,
 late, invalid or disconnected worker. The Mac is a development/operator client,
 preferably through an SSH tunnel; it is not a motor-bus host.
 
+The Thor workstation does not own motor buses or replace the G15 stop controller.
+See [Thor connection and qualification](../learning/thor-setup.md) for the operator path.
+
 The release deliverable is one copyable G15 handoff folder. Its exact-commit
 `so101/` clone contains the optional `thor-worker/` qualification profile; the
 top-level installer, wheel and runbook remain G15-specific. The G15 path must

@@ -113,6 +113,7 @@ class EpisodeRunner:
         cameras: Sequence[str] = (),
         image_size: tuple[int, int] = (320, 240),
         frames: FrameSource | None = None,
+        camera_sizes: Mapping[str, tuple[int, int]] | None = None,
     ) -> None:
         if cameras and frames is None:
             raise ValueError("cameras were requested but no frame source was given")
@@ -122,6 +123,12 @@ class EpisodeRunner:
         self.control_hz = float(control_hz)
         self.cameras = tuple(cameras)
         self.image_size = image_size
+        # Per-camera (W, H) overrides, e.g. a 1920x1080 table view beside a
+        # 1280x720 wrist view, to match a checkpoint's recorded sources.
+        self.camera_sizes = dict(camera_sizes or {})
+        unknown = set(self.camera_sizes) - set(self.cameras)
+        if unknown:
+            raise ValueError(f"render sizes name cameras that are not observed: {sorted(unknown)}")
         self.frames = frames
         self.guard = SafetyGuard()
         self.substeps = self.world.steps_for(1.0 / self.control_hz)
@@ -134,8 +141,8 @@ class EpisodeRunner:
             ENV_STATE_KEY: self.task.env_state(self.world),
         }
         if self.frames is not None:
-            width, height = self.image_size
             for camera in self.cameras:
+                width, height = self.camera_sizes.get(camera, self.image_size)
                 observation[IMAGE_KEY_PREFIX + camera] = self.frames(
                     self.world, camera, width, height
                 )

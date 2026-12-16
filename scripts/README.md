@@ -6,9 +6,9 @@ their paths are intentionally stable for existing service installations.
 
 | Group | Main files |
 | --- | --- |
-| Service lifecycle | `suite_session.py` ([foreground runbook](../docs/suite-session.md)), `service_suite.py`, `start_local.py`, `motor_service.py` |
+| Service lifecycle | `suite_session.py` ([foreground runbook](../docs/operations/suite-session.md)), `service_suite.py`, `start_local.py`, `motor_service.py` |
 | Shared cameras and MCAP | `arm_camera.py`, `record_mcap.py`, `recording_storage.py`, `review_mcap_episodes.py` |
-| Camera-to-table alignment | `camera_alignment.py`, `camera_alignment.html` — [phone target guide](../docs/camera-alignment.md); reads existing D435i relay, no motor access |
+| Camera-to-table alignment | `camera_alignment.py`, `camera_alignment.html` — [phone target guide](../docs/hardware/camera-alignment.md); reads existing D435i relay, no motor access |
 | Manual calibration and evidence | `calibrate_arm_manual.py`, `calibrate_leader.py`, `verify_arm_manual.py`, `install_arm_calibration.py` |
 | Reference poses | `record_wrist_roll.py`, `check_shoulder_reference.py`, `derive_rest_pose.py` |
 | Validation and packaging | `run_g15_ci.py`, `installed_e2e.py`, `run_smoke.py`, `check_coverage.py`, `check_dist.py`, `make_handoff.py` |
@@ -18,4 +18,4 @@ their paths are intentionally stable for existing service installations.
 
 Names such as `setup_motors.py` describe tools, not permission to run them on
 the live rig. Calibration and motion tools have ownership and physical setup
-requirements. See the [codebase tour](../docs/codebase-tour.md).
+requirements. See the [codebase tour](../docs/development/codebase-tour.md).

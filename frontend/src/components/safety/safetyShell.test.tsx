@@ -312,7 +312,7 @@ describe("Halt and Collapse (C11)", () => {
     render(<Shell />);
     await settle();
     fireEvent.click(screen.getByRole("button", { name: "Halt" }));
-    const collapse = screen.getByRole("button", { name: "Collapse" });
+    const collapse = screen.getByRole("button", { name: "Home" });
     expect(collapse).not.toHaveAttribute("aria-keyshortcuts");
     expect(collapse.className).not.toMatch(/rose|red/);
     fireEvent.click(collapse);
@@ -333,8 +333,8 @@ describe("Halt and Collapse (C11)", () => {
     fireEvent.click(chip);
     const menu = document.getElementById(chip.getAttribute("aria-controls") ?? "");
     if (!menu) throw new Error("chip menu not rendered");
-    expect(within(menu).getByText("E-stop, Halt, Collapse")).toBeInTheDocument();
-    fireEvent.click(within(menu).getByRole("button", { name: "Collapse" }));
+    expect(within(menu).getByText("E-stop, Halt, Home")).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("button", { name: "Home" }));
     await settle();
     expect(backend.callsTo("/api/robot/collapse")).toHaveLength(1);
     expect(chip).toHaveAttribute("aria-expanded", "false");
@@ -348,9 +348,9 @@ describe("Halt and Collapse (C11)", () => {
     );
     render(<Shell />);
     await settle();
-    fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
     await settle();
-    const notice = screen.getByText("Collapse request failed").parentElement;
+    const notice = screen.getByText("Home request failed").parentElement;
     expect(notice).toHaveTextContent("cross-origin request rejected. The robot server does not accept changes");
     expect(notice).toHaveTextContent(/SO101_CORS_ORIGINS/);
   });
@@ -491,7 +491,7 @@ describe("Halted banner", () => {
     expect(screen.getByTestId("halt-countdown")).toHaveTextContent("0:32");
 
     fireEvent.click(within(banner).getByRole("button", { name: "Keep holding" }));
-    fireEvent.click(within(banner).getByRole("button", { name: "Collapse now" }));
+    fireEvent.click(within(banner).getByRole("button", { name: "Home now" }));
     await advance(10);
     expect(backend.callsTo("/api/robot/halt")[0].body).toEqual({
       operator_id: expect.any(String),
@@ -580,7 +580,7 @@ describe("Halted banner", () => {
     render(<Shell />);
     await settle();
     const banner = screen.getByTestId("halted-banner");
-    expect(within(banner).queryByRole("button", { name: "Collapse now" })).toBeNull();
+    expect(within(banner).queryByRole("button", { name: "Home now" })).toBeNull();
     expect(banner).toHaveTextContent("The hold timer is unknown.");
   });
 });
@@ -592,7 +592,7 @@ describe("Collapsing banner", () => {
     render(<Shell />);
     await settle();
     const banner = screen.getByTestId("collapsing-banner");
-    expect(within(banner).getByRole("progressbar", { name: "Collapse progress" })).toHaveAttribute(
+    expect(within(banner).getByRole("progressbar", { name: "Home progress" })).toHaveAttribute(
       "aria-valuenow",
       "40",
     );

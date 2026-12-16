@@ -933,7 +933,8 @@ def test_policy_runner_persists_failed_torque_off_before_releasing_the_lock(
     save_latches = ControlStore.save_latches
 
     def observed_save(self: ControlStore, latches: dict[str, Any], *, version: int) -> bool:
-        saved_while_lock_free.append(_lock_is_free())
+        if latches.get("torque_unconfirmed"):
+            saved_while_lock_free.append(_lock_is_free())
         return save_latches(self, latches, version=version)
 
     monkeypatch.setattr(ControlStore, "save_latches", observed_save)
@@ -1154,6 +1155,9 @@ def test_crashed_server_write_ahead_refuses_another_data_directory(
     ownership_access = standalone_access("server lock harness")
     manager = RobotManager(store=ControlStore(control_store_path(get_settings())))
     manager._prepare_global_energized_intent("RobotManager teleop before injected crash")
+    intent = ownership.read_global_energized_intent(get_settings())
+    assert intent is not None
+    assert intent["purpose"] == "RobotManager teleop before injected crash"
     ownership_access.release()  # crash: no RobotManager shutdown/torque-off
     manager._watchdog_shutdown.set()
     manager._health_shutdown.set()
@@ -1163,8 +1167,9 @@ def test_crashed_server_write_ahead_refuses_another_data_directory(
 
     with pytest.raises(StandaloneRefused) as refused:
         standalone_access("new server/data-dir")
+    assert refused.value.reason == "latched"
     assert "host-global motor-device energized marker" in refused.value.detail
-    assert "RobotManager teleop before injected crash" in refused.value.detail
+    assert "arm may be energized" in refused.value.detail
 
 
 def test_leader_calibration_unconfirmed_survives_server_crash_across_data_dirs(
@@ -1243,10 +1248,12 @@ def test_untrusted_global_energized_state_refuses_before_connect(
     assert _lock_is_free()
 
 
-def test_global_write_ahead_failure_prevents_follower_connect_and_clears_local_intent(
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_global_write_ahead_failure_prevents_follower_connect(
     real: None,
     monkeypatch: pytest.MonkeyPatch,
     real_motion_internal_harness: None,
+    cleanup_fails: bool,
 ) -> None:
     connected: list[bool] = []
 
@@ -1257,7 +1264,12 @@ def test_global_write_ahead_failure_prevents_follower_connect_and_clears_local_i
     def refuse_global(*args: Any, **kwargs: Any) -> None:
         raise ownership.GlobalEnergizedIntentError("global marker is read-only")
 
+    def refuse_local_clear(_settings):
+        raise OSError("local cleanup is unavailable")
+
     monkeypatch.setattr(ownership, "write_global_energized_intent", refuse_global)
+    if cleanup_fails:
+        monkeypatch.setattr(standalone, "_clear_energized_intent", refuse_local_clear)
     access = standalone_access("real arm")
 
     with pytest.raises(ownership.GlobalEnergizedIntentError):
@@ -1265,7 +1277,7 @@ def test_global_write_ahead_failure_prevents_follower_connect_and_clears_local_i
 
     assert connected == []
     saved = ControlStore(control_store_path(get_settings())).load_latches()
-    assert saved is not None and saved["energized"] is False
+    assert saved is not None and saved["energized"] is cleanup_fails
     access.release()
 
 
@@ -1359,6 +1371,7 @@ def test_policy_rollout_does_not_release_a_closed_unconfirmed_follower(
     class Follower:
         connected = False
         torque_state = "off"
+        halt_attempts = 0
         disconnects = 0
 
         def connect(self) -> None:
@@ -1367,6 +1380,11 @@ def test_policy_rollout_does_not_release_a_closed_unconfirmed_follower(
 
         def disconnect(self) -> None:
             self.disconnects += 1
+
+        def halt_and_disconnect(self) -> None:
+            self.halt_attempts += 1
+            assert not self.connected
+            raise RuntimeError("follower bus is closed; position cannot be held")
 
     def lose_connection(self: PolicyRunner, duration: float = 30.0) -> Iterator[dict[str, float]]:
         self.follower.connected = False  # type: ignore[attr-defined]
@@ -1385,7 +1403,8 @@ def test_policy_rollout_does_not_release_a_closed_unconfirmed_follower(
     with pytest.raises(TorqueOffUnconfirmed):
         policy_runner.rollout(0)
 
-    assert follower.disconnects == 1
+    assert follower.halt_attempts == 1
+    assert follower.disconnects == 0
     _assert_failed_torque_off_was_latched()
 
 
@@ -1816,8 +1835,9 @@ def test_standalone_latch_store_open_failure_uses_marker(
     access.release()
 
 
-def test_access_stays_locked_when_neither_latch_target_can_be_written(
-    real: None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("local_targets_work", [False, True])
+def test_access_stays_locked_when_the_global_latch_cannot_be_written(
+    real: None, monkeypatch: pytest.MonkeyPatch, local_targets_work: bool
 ) -> None:
     class Follower:
         def disconnect(self) -> None:
@@ -1832,16 +1852,25 @@ def test_access_stays_locked_when_neither_latch_target_can_be_written(
     def refuse_global(*args: Any, **kwargs: Any) -> None:
         raise OSError("global marker refused the latch")
 
-    monkeypatch.setattr(ControlStore, "save_latches", refuse_save)
-    monkeypatch.setattr(control_store_module, "atomic_write_json", refuse_marker)
+    if not local_targets_work:
+        monkeypatch.setattr(ControlStore, "save_latches", refuse_save)
+        monkeypatch.setattr(control_store_module, "atomic_write_json", refuse_marker)
     monkeypatch.setattr(ownership, "write_global_energized_intent", refuse_global)
     access = standalone_access("standalone torque failure")
 
     try:
-        with pytest.raises(RuntimeError, match="neither .* nor its fallback marker"):
+        message = (
+            "host-global energized marker could not be saved"
+            if local_targets_work
+            else "neither .* nor its fallback marker"
+        )
+        with pytest.raises(RuntimeError, match=message):
             access.disconnect_follower(Follower())
 
         assert access.holds_bus_lock
+        if local_targets_work:
+            saved = ControlStore(control_store_path(get_settings())).load_latches()
+            assert saved is not None and saved["torque_unconfirmed"]
         with pytest.raises(RuntimeError, match="refusing to release motor-bus locks"):
             access.release()
         with pytest.raises(StandaloneRefused) as refused:
@@ -1926,6 +1955,147 @@ def test_disconnect_after_releasing_access_is_rejected(real: None) -> None:
 
     with pytest.raises(RuntimeError, match="released before device disconnect"):
         access.disconnect_follower(Follower())
+
+
+def test_finished_standalone_access_cannot_record_or_act_on_a_device(
+    real: None, real_motion_internal_harness: None
+) -> None:
+    access = standalone_access("finished operation")
+    access.release()
+    with pytest.raises(RuntimeError, match="cannot energize after releasing"):
+        access.prepare_to_energize()
+    with pytest.raises(RuntimeError, match="released before follower Halt"):
+        access.halt_follower(object())
+    with pytest.raises(RuntimeError, match="cannot persist a torque-off failure after releasing"):
+        access.record_torque_off_failure(TorqueOffUnconfirmed("follower", ["shoulder_pan"]))
+
+
+def test_a_legacy_mock_follower_uses_disconnect_on_halt():
+    class LegacyFollower:
+        disconnected = False
+
+        def disconnect(self):
+            self.disconnected = True
+
+    follower = LegacyFollower()
+    with standalone_access("mock-only legacy cleanup") as access:
+        access.halt_follower(follower)
+    assert follower.disconnected
+
+
+@pytest.mark.parametrize("device_name", ["follower", "leader"])
+def test_confirmed_off_host_close_error_preserves_the_original_error(
+    real: None, monkeypatch: pytest.MonkeyPatch, device_name: str
+) -> None:
+    access = standalone_access("test host close error")
+    clears = []
+
+    class Device:
+        torque_state = "off"
+
+        def disconnect(self):
+            raise OSError("host close failed")
+
+    monkeypatch.setattr(access, "clear_energized_intent", lambda: clears.append(True))
+    with access, pytest.raises(OSError, match="host close failed"):
+        access.disconnect_device(Device(), device_name=device_name)
+
+    assert clears == ([True] if device_name == "follower" else [])
+
+
+def test_standalone_connect_failure_closes_the_device_and_retires_intent(
+    real: None, real_motion_internal_harness: None
+) -> None:
+    class Follower:
+        torque_state = "off"
+        disconnected = False
+
+        def connect(self):
+            raise OSError("open failed")
+
+        def disconnect(self):
+            self.disconnected = True
+
+    follower = Follower()
+    with standalone_access("test connect failure") as access:
+        with pytest.raises(OSError, match="open failed"):
+            access.connect_follower(follower)
+        assert follower.disconnected
+        assert ownership.read_global_energized_intent(get_settings()) is None
+    assert _lock_is_free()
+
+
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_concurrent_fault_cannot_be_overridden_by_write_ahead(
+    real: None, real_motion_internal_harness: None, monkeypatch, cleanup_fails: bool
+) -> None:
+    clears = []
+
+    def clear(_settings):
+        clears.append(True)
+        if cleanup_fails:
+            raise OSError("intent cleanup failed")
+
+    monkeypatch.setattr(
+        standalone,
+        "_persist_energized_intent",
+        lambda *args, **kwargs: {"energized": True, "estopped": True},
+    )
+    monkeypatch.setattr(standalone, "_clear_energized_intent", clear)
+    with standalone_access("test concurrent latch") as access:
+        with pytest.raises(StandaloneRefused, match="E-stop"):
+            access.prepare_to_energize()
+        assert ownership.read_global_energized_intent(get_settings()) is None
+        assert access.holds_bus_lock
+    assert clears == [True]
+
+
+def test_intent_cleanup_reports_both_failed_targets(
+    real: None, real_motion_internal_harness: None, monkeypatch
+) -> None:
+    def fail_global(*args, **kwargs):
+        raise OSError("global journal")
+
+    def fail_local(*args, **kwargs):
+        raise OSError("local journal")
+
+    with standalone_access("test confirmed-off intent cleanup") as access:
+        access.prepare_to_energize()
+        monkeypatch.setattr(ownership, "clear_global_energized_intent", fail_global)
+        monkeypatch.setattr(standalone, "_clear_energized_intent", fail_local)
+        with pytest.raises(RuntimeError, match="global journal; local journal"):
+            access.clear_energized_intent()
+        assert access.holds_bus_lock
+        assert ownership.read_global_energized_intent(get_settings()) is not None
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_failed_standalone_hold_cuts_connected_device_before_latching(
+    real: None, real_motion_internal_harness: None, unreadable: bool
+) -> None:
+    class Follower:
+        connected = True
+
+        @property
+        def torque_state(self):
+            if self.connected and unreadable:
+                raise OSError("cannot read torque")
+            return "off"
+
+        def halt_and_disconnect(self):
+            pass
+
+        def disconnect(self):
+            self.connected = False
+
+    follower = Follower()
+    with standalone_access("test failed hold") as access:
+        access.prepare_to_energize()
+        with pytest.raises(RuntimeError, match="could not hold position; torque was turned off"):
+            access.halt_follower(follower)
+        assert not follower.connected
+        assert access.latches is not None and access.latches["fault"]
+        assert not access.latches["torque_unconfirmed"]
 
 
 def test_the_gate_is_reentrant_within_one_process(real: None) -> None:
@@ -2045,13 +2215,23 @@ def test_the_real_server_holds_bus_lock_for_its_lifetime(real_app: None) -> None
 
 
 def test_a_cli_command_is_refused_while_the_server_holds_the_lock(
-    real_app: None, probe: list[ServerProbe], opened: list[str]
+    real_app: None,
+    probe: list[ServerProbe],
+    opened: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """Even when the probe misses the server (another port), the lock excludes it."""
 
     from fastapi.testclient import TestClient
 
     from so101.services.app import create_app
+
+    for arm in ("follower", "leader"):
+        port = tmp_path / arm
+        port.touch()
+        monkeypatch.setenv(f"SO101_{arm.upper()}_PORT", str(port))
+    get_settings.cache_clear()
 
     with TestClient(create_app()):
         result = runner.invoke(app, CLI_PATHS["teleop"])

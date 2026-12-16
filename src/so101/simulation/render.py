@@ -73,7 +73,7 @@ class _Request:
 
 
 def check_size(width: int, height: int) -> tuple[int, int]:
-    """Validate a frame size against the offscreen buffer (1280 x 960)."""
+    """Validate a frame size against the offscreen buffer (1920 x 1080)."""
 
     max_width, max_height = OFFSCREEN_SIZE
     width, height = int(width), int(height)
@@ -124,8 +124,12 @@ class _SceneRenderer:
         return np.ascontiguousarray(frame[::-1])  # GL rows run bottom to top
 
     def close(self) -> None:
-        self._gl.free()  # in the order mujoco.Renderer frees them
-        self._context.free()
+        try:
+            # Eviction can leave another scene's GL context current.
+            self._gl.make_current()
+            self._context.free()
+        finally:
+            self._gl.free()
 
 
 class FrameRenderer:

@@ -138,12 +138,14 @@ def _episode_manifest(repo_id: str, episode: int) -> dict:
 
 
 @pytest.fixture
-def recording(sim, supervise):
+def recording(sim, supervise, monkeypatch):
     """A manager recording ``test/sim_record`` from the simulated expert leader."""
 
-    from so101.data.recorder import RecordingConfig
+    from so101.data.recorder import EpisodeRecorder, RecordingConfig
     from so101.services.robot_manager import Mode, get_manager
 
+    # This test inspects fallback frame JSON and episode manifests.
+    monkeypatch.setattr(EpisodeRecorder, "_find_lerobot_dataset", lambda self: None)
     manager = get_manager()
     manager.operator_heartbeat(OPERATOR)
     manager.start_recording(
@@ -220,19 +222,25 @@ def test_the_episode_reset_reseeds_the_safety_guard(recording, monkeypatch):
     recording.save_episode()
 
 
-def test_a_sim_dataset_with_another_layout_is_refused(sim, supervise):
-    from so101 import JOINT_NAMES
+@pytest.mark.parametrize("dataset_format", ["fallback", "lerobot"])
+def test_a_sim_dataset_with_another_layout_is_refused(sim, supervise, dataset_format):
+    import json
+
+    from so101.data.dataset import dataset_root
     from so101.data.recorder import RecordingConfig
     from so101.services.robot_manager import get_manager
-    from so101.teleop.controller import TeleopStep
 
-    joints = {f"{joint}.pos": 0.0 for joint in JOINT_NAMES}
     other = RecordingConfig(repo_id="test/plain", fps=30, camera_keys=[])
-    from so101.data.recorder import EpisodeRecorder
-
-    recorder = EpisodeRecorder(other)
-    recorder.add(TeleopStep(t=1.0, observation=joints, action=joints))
-    recorder.save_episode()
+    root = dataset_root(other.repo_id)
+    if dataset_format == "fallback":
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "meta.json").write_text(json.dumps({"episodes": 1}), encoding="utf-8")
+    else:
+        metadata = root / "meta"
+        metadata.mkdir(parents=True)
+        (metadata / "info.json").write_text(
+            json.dumps({"total_episodes": 1, "features": {}}), encoding="utf-8"
+        )
 
     manager = get_manager()
     manager.operator_heartbeat(OPERATOR)

@@ -1,0 +1,13 @@
+{
+  "pose_source": "data/real/rest_pose.json",
+  "wrist_roll_mjcf_rad": -1.6701458380622662,
+  "frame": "MuJoCo 'gripper' body, mm",
+  "meshes": {
+    "sts3215_03a_no_horn_v1": {
+      "faces": 2078
+    },
+    "wrist_roll_pitch_so101_v2": {
+      "faces": 6478
+    }
+  }
+}

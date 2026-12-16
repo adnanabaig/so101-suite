@@ -249,7 +249,13 @@ def test_interrupted_demo_keeps_no_partial_episode(monkeypatch):
     assert not list(root.glob("episode_*"))
     assert len(list(root.glob("incomplete_*"))) == 1  # the 4 frames, kept apart
     # The dataset is free again.
-    EpisodeRecorder(RecordingConfig(repo_id="sim/interrupted", camera_keys=[])).abort("test")
+    EpisodeRecorder(
+        RecordingConfig(
+            repo_id="sim/interrupted",
+            task=make_task("reach").instruction,
+            camera_keys=[],
+        )
+    ).abort("test")
 
 
 def test_eval_expert_and_hold(tmp_path):
@@ -331,7 +337,7 @@ def test_a_label_that_cannot_be_stored_is_an_error(monkeypatch, error):
 
 
 def test_demos_stop_loudly_when_a_label_cannot_be_stored(monkeypatch):
-    real = inspection.set_episode_outcome
+    real = inspection._set_episode_outcome_locked
 
     def busy_on_the_second(repo_id, episode, outcome, notes="", *, source="human", detail=None):
         if episode == 1:

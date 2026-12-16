@@ -1,0 +1,11 @@
+[Unit]
+Description=SO-101 localhost WebRTC camera preview
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/go2rtc -config %h/.config/so101/go2rtc-preview.yaml
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

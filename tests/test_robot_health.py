@@ -523,7 +523,7 @@ def test_an_hour_of_mock_teleop_never_warns():
     assert max(sample.temperature_c for sample in samples.values()) < 50.0
 
 
-def test_the_latency_probe_refuses_without_the_mock_backend_and_measures_with_it():
+def test_the_latency_probe_refuses_without_the_mock_backend_and_measures_with_it(tmp_path):
     script = Path(__file__).resolve().parents[1] / "scripts" / "measure_health_latency.py"
     env = {key: value for key, value in os.environ.items() if not key.startswith("SO101_")}
     refused = subprocess.run(
@@ -532,7 +532,8 @@ def test_the_latency_probe_refuses_without_the_mock_backend_and_measures_with_it
     assert refused.returncode == 2 and "SO101_MOCK=1" in refused.stderr
     done = subprocess.run(
         [sys.executable, str(script), "--seconds", "1.2"],
-        env={**env, "SO101_MOCK": "1"},
+        cwd=tmp_path,
+        env={**env, "SO101_MOCK": "1", "SO101_HOME": str(tmp_path / "home")},
         capture_output=True,
         text=True,
         timeout=120,

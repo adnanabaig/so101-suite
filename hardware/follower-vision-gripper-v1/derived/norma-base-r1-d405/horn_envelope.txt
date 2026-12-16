@@ -1,0 +1,6 @@
+CAD STS3215: body/ears z 20.54..52.53 (32.0); CAD overall 18.83..55.13 = 36.30 -> CAD front stack 1.71, rear stack 2.60
+R  6.0 (Ø12.0): rear allowance seated 2.50, along insertion 2.50 | front allowance seated in face 15.00, along insertion (face off) 15.00
+R  9.6 (Ø19.2): rear allowance seated 0.00, along insertion 0.00 | front allowance seated in face 15.00, along insertion (face off) 15.00
+R 10.5 (Ø21.0): rear allowance seated 0.00, along insertion 0.00 | front allowance seated in face 15.00, along insertion (face off) 15.00
+R 12.0 (Ø24.0): rear allowance seated 0.00, along insertion 0.00 | front allowance seated in face 0.00, along insertion (face off) 15.00
+front stack beyond the CAD horn face lands in the gear bore/center screw zone: gear z 11.33..17.33; a longer B moves the gear down -> rack mesh shift

@@ -86,13 +86,21 @@ class Settings(BaseSettings):
     leader_port: str = Field(default_factory=lambda: default_arm_port("leader"))
     follower_id: str = "so101-follower"
     leader_id: str = "so101-leader"
+    robot_model: Literal["", "01", "02", "03"] = ""
+    service_layout: Literal["g15", "thor"] = "g15"
     teleop_max_velocity_deg_s: float = Field(default=60.0, gt=0, le=450, allow_inf_nan=False)
+    # Read-only follower Home and idle pose check. Does not extend the command range.
+    home_gripper_closed_tolerance_ticks: int = Field(default=0, ge=0, le=15)
     baudrate: int = 1_000_000
     # Comma-separated camera entries: an OpenCV index or device path/URL, or an
     # Intel RealSense as realsense[:<serial>][:<W>x<H>[@<fps>]][+depth]. A
     # "<name>=" prefix names the recorded feature. See docs/realsense.md.
     cameras: str = "0"
     camera_capture_mode: Literal["direct", "shared"] = "direct"
+    # Relay-owned RealSense cameras that also serve depth aligned to color
+    # (/depth.png, /camera_info) and record /camera/<relay>/depth in MCAP:
+    # comma-separated relay names from "realsense" (D435i) and "d405". Off when empty.
+    relay_depth: str = ""
     # OpenCV capture requests; None preserves the device's default. Actual
     # negotiated values are reported by CameraManager.describe().
     camera_width: int | None = Field(default=None, ge=16, le=4096)
@@ -120,6 +128,14 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")
     datasets_dir: Path = Path("./datasets")
     outputs_dir: Path = Path("./outputs")
+
+    # --- GPU evaluation -------------------------------------------------
+    # Python of the CUDA training environment that runs eval trials through
+    # scripts/gpu_rollout_client.py (lease client; RobotManager keeps the bus).
+    # Empty: the eval page offers the CPU runner only.
+    gpu_eval_python: str = ""
+    # The lease client script; empty = scripts/gpu_rollout_client.py of this tree.
+    gpu_eval_script: str = ""
 
     # --- Service --------------------------------------------------------
     host: str = "127.0.0.1"
@@ -194,8 +210,9 @@ class Settings(BaseSettings):
     supervision_grace_seconds: float = 5.0
     # Collapse caps every joint at this speed on its way to the rest pose.
     collapse_speed_deg_s: float = 15.0
-    # Bound on the Collapse descent. Unset: distance / speed + 2 s, at most
-    # COLLAPSE_TIMEOUT_MAX_S. A set value may not exceed that cap either.
+    # Bound on the Collapse descent. Unset: collapse_timeout_bound(), that is
+    # 1.5 x distance / speed + 2 s, at most COLLAPSE_TIMEOUT_MAX_S. A set value
+    # may not exceed that cap either.
     collapse_timeout_seconds: float | None = None
     # Halt and Collapse grip rule, in 0..100 gripper units: the gripper goal
     # never opens past its present position and squeezes at most this far
@@ -358,6 +375,19 @@ class Settings(BaseSettings):
     def _blank_engine_is_auto(cls, v: object) -> object:
         return (v.strip().lower() or "auto") if isinstance(v, str) else v
 
+    @field_validator("relay_depth")
+    @classmethod
+    def _check_relay_depth(cls, v: str) -> str:
+        names = [name.strip() for name in v.split(",") if name.strip()]
+        unknown = sorted(set(names) - {"realsense", "d405"})
+        if unknown:
+            raise ValueError(f"unknown depth relays {unknown}; choose from ['d405', 'realsense']")
+        return ",".join(names)
+
+    @property
+    def relay_depth_names(self) -> frozenset[str]:
+        return frozenset(name for name in self.relay_depth.split(",") if name)
+
     @field_validator("sim_cameras")
     @classmethod
     def _check_sim_cameras(cls, v: str) -> str:
@@ -405,16 +435,32 @@ class Settings(BaseSettings):
         return parse_image_size(self.sim_image_size)
 
 
-# Collapse descent bound: the derived default is distance / speed + margin, at
-# most the cap (design doc section 5 "Collapse").
+# Collapse descent bound (design doc section 5 "Collapse"): the derived default
+# is distance / speed scaled for a loaded bus, plus a settle margin, at most the
+# cap. The trajectory clock advances at most one period per tick, so when a
+# tick's bus I/O outlasts the period the descent runs longer than distance /
+# speed: on Thor, long Homes ran 1.1-1.3x their plan, and the old fixed
+# distance / speed + 2 s (cap 12 s) cut 117-156 deg descents short with a fault
+# (rollouts #2 and #3, 2026-12-11). Progress is still policed every tick: no
+# progress for 0.5 s with more than 3 deg to go ends the descent at once.
+COLLAPSE_TIMEOUT_SCALE = 1.5
 COLLAPSE_TIMEOUT_MARGIN_S = 2.0
-COLLAPSE_TIMEOUT_MAX_S = 12.0
+# Covers the longest single-joint travel (wrist roll, about 320 deg) at 15 deg/s.
+COLLAPSE_TIMEOUT_MAX_S = 40.0
+
+
+def collapse_timeout_bound(distance_deg: float, speed_deg_s: float) -> float:
+    """The derived Collapse bound for a descent of ``distance_deg`` at ``speed_deg_s``."""
+
+    planned = distance_deg / speed_deg_s if speed_deg_s > 0 else COLLAPSE_TIMEOUT_MAX_S
+    return min(planned * COLLAPSE_TIMEOUT_SCALE + COLLAPSE_TIMEOUT_MARGIN_S, COLLAPSE_TIMEOUT_MAX_S)
+
 
 # Mirrors so101.simulation (world.CAMERAS, render.MIN_SIZE, world.OFFSCREEN_SIZE;
 # pinned by tests) so that reading settings never imports MuJoCo.
 SIM_CAMERAS = ("front", "wrist_cam")
 SIM_IMAGE_MIN = 16
-SIM_IMAGE_MAX = (1280, 960)
+SIM_IMAGE_MAX = (1920, 1080)
 
 
 def parse_image_size(value: str) -> tuple[int, int]:

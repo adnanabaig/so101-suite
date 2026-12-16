@@ -1,0 +1,11 @@
+[Unit]
+Description=SO101 local CAD review browser
+PartOf=so101-visualization.service
+ConditionPathExists=/home/adnan/so101-suite/.artifacts/d405-shell-view/index.html
+
+[Service]
+Type=simple
+WorkingDirectory=/home/adnan/so101-suite
+ExecStart=/home/adnan/so101-suite/.venv/bin/python -I -m http.server 8797 --bind 127.0.0.1 --directory .artifacts/d405-shell-view
+Restart=on-failure
+RestartSec=3

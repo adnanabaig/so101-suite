@@ -19,6 +19,7 @@ import { RefreshCw } from "lucide-react";
 import { isChunkLoadError, reloadPage } from "./ErrorBoundary";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import { useDocumentVisible, useOnScreen } from "../hooks/useVisibility";
+import type { TwinView } from "./twin/views";
 import { twinPresence, type TwinPresence } from "./twin/kinematics";
 import {
   formatJointValue,
@@ -40,6 +41,9 @@ const TwinScene = lazy(() => import("./twin/TwinScene"));
 
 interface RobotTwinProps {
   fitArm?: boolean;
+  /** Starting viewpoint of the 3D view ("orbit" by default). */
+  view?: TwinView;
+  d405Mount?: boolean;
   observation?: Readonly<Record<string, number>>;
   action?: Readonly<Record<string, number>>;
   mode?: string;
@@ -142,6 +146,8 @@ export default function RobotTwin({
   stale = false,
   idle = false,
   fitArm = false,
+  view = "orbit",
+  d405Mount = false,
 }: RobotTwinProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const targetTitleId = useId();
@@ -174,6 +180,8 @@ export default function RobotTwin({
                 frameloop={showing ? "demand" : "never"}
                 reducedMotion={reducedMotion}
                 fitArm={fitArm}
+                view={view}
+                d405Mount={d405Mount}
               />
             </div>
           </Suspense>

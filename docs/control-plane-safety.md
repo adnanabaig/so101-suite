@@ -138,6 +138,7 @@ v0.1 `disarm_control` shim is gone; every caller uses `request_stop`.
 | Legacy `POST /api/robot/stop`, `soft_stop()` | Halt | global | `routers/robot.py` `stop`, `RobotManager.soft_stop` |
 | End of teleop, recording, rollout (`POST .../stop` routes call `soft_stop()`) | Halt | global | `routers/teleop.py`, `recording.py`, `models.py` |
 | End of an eval episode (`stop()`) | Halt | loops only | `RobotManager.stop`, `routers/eval.py` |
+| End of a CUDA eval trial or operator stop | Halt by lease release, with deadman expiry as the fallback | GPU client lease only | `routers/eval.py`, `scripts/gpu_rollout_client.py` |
 | Command watchdog (no fresh command within `watchdog_ms`) | Halt | authority epoch; shows `watchdog_timeout` | `_watchdog_tick` |
 | Deadman released: commands without the deadman are refused, so the watchdog trips | Halt | authority epoch | `_watchdog_tick` |
 | Lease expiry | Halt | owner; ends the lease; shows `lease_expired` | `_expire_lease_if_needed` |
@@ -151,6 +152,7 @@ v0.1 `disarm_control` shim is gone; every caller uses `request_stop`.
 | Halt hold timer expires, or supervision lost past the grace period | Collapse | global, only while that halt is active | `_supervise_stops` |
 | Service shutdown (SIGTERM, app lifespan end) | Collapse, bounded, then torque off | global | `RobotManager.shutdown` |
 | Servo health critical | Collapse + fault | global | `RobotManager.servo_health_critical` |
+| SoTeleop Stop Teleop, after its Halt succeeds (operator decision, 2026-12-11) | Collapse (UI request, reason `auto Home after Stop`) | global | `McapWorkflow.tsx` `end` |
 
 Internal triggers pass their scope to `_dispatch_stop` (`epoch`,
 `trip_state`, `end_lease`, `loops_only`, `fault`, `expected_halt`). A latched
@@ -163,6 +165,24 @@ monitor") calls `servo_health_critical` on a critical verdict. It reads under
 `_io_lock` with a 50 ms bounded wait and grades after releasing it, so the
 Collapse takes the bus at once; it does not dispatch again while that health
 Collapse runs, or while an E-stop owns the arm.
+
+### Home readiness
+
+`home_ready` in robot status follows a completed Collapse or a successful
+read-only Home confirmation at rest with torque confirmed off. It is false at
+service start, when a loop starts or control is
+armed, when a Collapse starts, and while E-stopped. It is status only: the
+SoTeleop page keeps Start Teleop disabled until it is true. The operator asked
+for this flow on 2026-12-11. Stop Teleop saves the episode, Halts and then
+requests Home, and the operator reviews the take while the arm lowers. A failed
+Halt never requests Home; it reports the failure and leaves E-stop as the
+answer.
+
+`SO101_HOME_GRIPPER_CLOSED_TOLERANCE_TICKS` defaults to zero. On a measured
+rig it can allow up to 15 ticks below the follower gripper's installed minimum
+in the read-only Home and idle encoder checks. The raw sample stays visible
+and displays as 0% closed. Native calibration, commanded travel, other joints,
+and register-mismatch checks retain their existing bounds.
 
 ## Halt
 
@@ -261,16 +281,23 @@ Category 1: a slow fall to the rest pose, then motors off (`_collapse_stop`,
    joint like the plan), measured from the goal the servos last accepted, so
    a goal the driver clipped is not made up in one jump either. Delays make
    the descent longer, never faster.
-5. **Bound.** `SO101_COLLAPSE_TIMEOUT_SECONDS`, by default distance / speed +
-   2 s, at most 12 s. A set value may not exceed 12 s either. The bound runs
-   on the real clock: a descent delayed past it (for example by a 2 s stall,
-   which uses up the whole default margin) ends in the `timeout` fallback,
-   torque off with a fault. That is the fail-safe for a descent that cannot
-   keep its pace.
+5. **Bound.** `SO101_COLLAPSE_TIMEOUT_SECONDS`, by default 1.5 x distance /
+   speed + 2 s, at most 40 s. A set value may not exceed 40 s either. The 1.5
+   factor covers a loaded bus: when a tick's bus I/O outlasts the period, the
+   trajectory clock (one period per tick at most) runs slower than the real
+   clock, and on Thor long Homes ran 1.1-1.3x their plan. The earlier
+   distance / speed + 2 s with a 12 s cap cut 117-156° descents short with a
+   fault (rollouts #2 and #3, 2026-12-11). The bound runs on the real clock: a
+   descent delayed past it ends in the `timeout` fallback, torque off with a
+   fault. That is the fail-safe for a descent that cannot keep its pace. The
+   stall rule (step 6) still ends a descent that stops making progress at once.
 6. **Finish.** At rest (within 1°), or settled within 3° with no progress for
-   0.5 s, torque goes off on every bus with read-back (C2). The descent counts
-   as done; `safety.collapse.done` records the final error and the torque
-   truth. An unconfirmed torque-off latches `torque_unconfirmed` and a fault.
+   0.5 s, torque goes off on every bus with read-back (C2). A descent whose
+   trajectory has finished and that sits within 3° when the bound arrives also
+   counts as settled: a steady sag near a joint limit is the normal end of a
+   Home, not a fault. The descent counts as done; `safety.collapse.done`
+   records the final error, each joint's error (`joint_error_deg`) and the
+   torque truth. An unconfirmed torque-off latches `torque_unconfirmed` and a fault.
 
 **Fallback** to an immediate torque-off with a latched fault (or
 `torque_unconfirmed` when the cut cannot be confirmed), recorded as
@@ -376,7 +403,7 @@ also emits `robot.health.warn`, `robot.health.ok` and
 | `SO101_HALT_HOLD_SECONDS` | 60 | longest hold before a Collapse |
 | `SO101_SUPERVISION_GRACE_SECONDS` | 5 | the hold while no operator supervises |
 | `SO101_COLLAPSE_SPEED_DEG_S` | 15 | per-joint speed cap of the descent |
-| `SO101_COLLAPSE_TIMEOUT_SECONDS` | empty | the descent bound; empty = distance / speed + 2 s, at most 12 |
+| `SO101_COLLAPSE_TIMEOUT_SECONDS` | empty | the descent bound; empty = 1.5 x distance / speed + 2 s, at most 40 |
 | `SO101_GRIP_HOLD_MARGIN` | 5 | the grip rule's largest squeeze, 0..100 gripper units |
 
 All must be finite and positive; a set timeout may not exceed 12 s. The grip

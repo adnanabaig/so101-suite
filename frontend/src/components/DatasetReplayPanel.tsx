@@ -11,9 +11,10 @@ import {
 } from "recharts";
 import type { EpisodeTimeline } from "../api";
 import Button from "./Button";
+import { CHART, CHART_SERIES, CHART_TICK, CHART_TOOLTIP_STYLE } from "../lib/chartTheme";
 import { StatusPill } from "./ui/StatusPill";
 
-const COLORS = ["#22d3ee", "#818cf8", "#f59e0b", "#34d399", "#f472b6", "#a3e635"];
+const COLORS = CHART_SERIES;
 
 function formatJoint(name: string) {
   return name.replace(/_/g, " ");
@@ -138,27 +139,22 @@ export default function DatasetReplayPanel({
         <div className="h-64 rounded-xl border border-slate-800 bg-slate-950/60 p-2">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 8, right: 12, left: -14, bottom: 2 }}>
-              <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke={CHART.grid} strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="seconds"
                 type="number"
                 domain={["dataMin", "dataMax"]}
                 tickFormatter={(value: number) => `${value.toFixed(1)}s`}
-                tick={{ fill: "#64748b", fontSize: 10 }}
-                axisLine={{ stroke: "#334155" }}
+                tick={CHART_TICK}
+                axisLine={{ stroke: CHART.axisLine }}
               />
               <YAxis
-                tick={{ fill: "#64748b", fontSize: 10 }}
-                axisLine={{ stroke: "#334155" }}
+                tick={CHART_TICK}
+                axisLine={{ stroke: CHART.axisLine }}
                 tickFormatter={(value: number) => `${Math.round(value)}°`}
               />
               <Tooltip
-                contentStyle={{
-                  background: "#020617",
-                  border: "1px solid #334155",
-                  borderRadius: 10,
-                  fontSize: 11,
-                }}
+                contentStyle={CHART_TOOLTIP_STYLE}
                 labelFormatter={(value) => `${Number(value).toFixed(3)} seconds`}
               />
               {timeline.joint_names.map((joint, index) => (

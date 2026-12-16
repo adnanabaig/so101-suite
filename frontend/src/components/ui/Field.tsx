@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 
 /** Shared look for text, number and select controls inside a Field. */
 export const INPUT_CLASS =
-  "w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-hidden transition " +
+  "w-full rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-hidden transition " +
   "placeholder:text-muted focus-visible:border-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-400/40 " +
   "disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-rose-400/70";
 

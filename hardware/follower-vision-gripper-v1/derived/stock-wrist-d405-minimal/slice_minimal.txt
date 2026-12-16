@@ -1,0 +1,13 @@
+slice: return_code 0 Success.
+time 42 min; filament 8.33 cm³ = 10.6 g PETG at 1.27 g/cm³; slicer warning: none
+settings read back from the G-code: filament "Generic PETG @BBL X2D 0.4 nozzle"; bed Textured PEI Plate; layer 0.2; walls 4; infill 30% gyroid; support 0; brim no_brim
+PASS  G-code contains 'X2D start gcode'
+PASS  support extrusion samples in the G-code: 0 (features: Bottom surface, Bridge, Custom, Floating vertical shell, Gap infill, Inner wall, Internal solid infill, Outer wall, Sparse infill, Top surface)
+PASS  part registered to the as-sliced mesh: z-rotation 164.5°, mean surface error 0.002 mm; print-up = +X (the X = -9.50 profile face on the bed)
+PASS  wrist hole at X=-4.1: 0 extrusion samples inside Ø2.9 (bore clear)
+PASS  wrist hole at X=+4.1: 0 extrusion samples inside Ø2.9 (bore clear)
+PASS  camera slot at X=-4.0: 0 extrusion samples inside Ø2.9 (bore clear)
+PASS  camera slot at X=+16.0: 0 extrusion samples inside Ø2.9 (bore clear)
+archive print/D405_StockWrist_Minimal_X2D_PETG.gcode.3mf (read-only)
+
+PASS: 0 failing checks

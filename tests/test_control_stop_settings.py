@@ -43,8 +43,8 @@ def test_a_blank_collapse_timeout_is_derived(monkeypatch, value: str):
     assert Settings().collapse_timeout_seconds is None
 
 
-@pytest.mark.parametrize("value", [0.0, -2.0, math.inf, 12.5])
-def test_a_collapse_timeout_is_finite_positive_and_at_most_12_s(value: float):
+@pytest.mark.parametrize("value", [0.0, -2.0, math.inf, 40.5])
+def test_a_collapse_timeout_is_finite_positive_and_at_most_the_cap(value: float):
     with pytest.raises(ValidationError):
         Settings(collapse_timeout_seconds=value)
-    assert Settings(collapse_timeout_seconds=12.0).collapse_timeout_seconds == 12.0
+    assert Settings(collapse_timeout_seconds=40.0).collapse_timeout_seconds == 40.0

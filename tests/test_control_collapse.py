@@ -161,13 +161,81 @@ def test_collapse_lowers_to_the_rest_pose_at_the_cap_then_turns_torque_off(
     assert start["detail"]["rest_source"] == "default"
     assert start["detail"]["speed_deg_s"] == SPEED
     distance = start["detail"]["distance_deg"]
-    expected_timeout = min(distance / SPEED + 2.0, 12.0)
+    expected_timeout = min(distance / SPEED * 1.5 + 2.0, 40.0)
     assert start["detail"]["timeout_s"] == pytest.approx(expected_timeout, abs=1e-3)
     (done,) = _events("safety.collapse.done")
     assert done["detail"]["torque_off"] is True and done["detail"]["final_error_deg"] <= 1.0
     # Not latched: no fault, and the arm can be armed again at once.
     assert manager.fault is None
     assert manager.arm_control(lease_id)["armed"] is True
+
+
+def test_home_ready_follows_a_finished_home_and_clears_on_powered_motion(
+    client: TestClient, manager_clock, monkeypatch
+):
+    manager = get_manager()
+    assert manager.status()["home_ready"] is False  # every service start needs a Home
+    lease_id = _armed(manager)
+    assert manager.status()["home_ready"] is False
+    assert client.post("/api/robot/collapse", json={"reason": "home"}).status_code == 200
+    assert _wait_for(lambda: _finished(manager))
+    assert manager.status()["home_ready"] is True
+    assert client.get("/api/robot/status").json()["home_ready"] is True
+    manager.arm_control(lease_id)  # powered motion leaves the rest pose behind
+    assert manager.status()["home_ready"] is False
+
+
+def test_home_ready_is_false_while_estopped(client: TestClient, manager_clock, monkeypatch):
+    manager = get_manager()
+    _armed(manager)
+    assert client.post("/api/robot/collapse", json={"reason": "home"}).status_code == 200
+    assert _wait_for(lambda: _finished(manager))
+    assert manager.status()["home_ready"] is True
+    manager.estop("test")
+    assert manager.status()["home_ready"] is False
+
+
+def test_home_confirm_marks_an_idle_arm_at_rest_without_moving_it(client: TestClient):
+    manager = get_manager()
+    assert manager.status()["torque_state"] == "off"
+    near = {f"{j}.pos": MODEL_REST_POSE[j] + 4.0 for j in JOINT_NAMES}
+    result = manager.confirm_home_at_rest(near)
+    assert result["home_ready"] is True and max(result["deviation_deg"].values()) == 4.0
+    assert manager.status()["home_ready"] is True
+    assert manager.follower().bus.torque_enabled is False  # nothing was powered
+    (event,) = _events("safety.home.confirmed")
+    assert event["detail"]["deviation_deg"]["shoulder_lift"] == 4.0
+
+
+def test_home_confirm_refuses_an_arm_away_from_rest(client: TestClient):
+    manager = get_manager()
+    away = {f"{j}.pos": MODEL_REST_POSE[j] for j in JOINT_NAMES}
+    away["wrist_flex.pos"] += 40.0
+    with pytest.raises(rm.ControlRejected, match="wrist_flex 40"):
+        manager.confirm_home_at_rest(away)
+    assert manager.status()["home_ready"] is False
+    missing = {f"{j}.pos": MODEL_REST_POSE[j] for j in JOINT_NAMES if j != "elbow_flex"}
+    with pytest.raises(rm.ControlRejected, match="elbow_flex"):
+        manager.confirm_home_at_rest(missing)
+
+
+def test_home_confirm_refuses_with_motors_on_or_estopped(client: TestClient):
+    manager = get_manager()
+    _armed(manager)
+    at_rest = {f"{j}.pos": MODEL_REST_POSE[j] for j in JOINT_NAMES}
+    with pytest.raises(rm.ControlConflict):
+        manager.confirm_home_at_rest(at_rest)
+    manager.estop("test")
+    with pytest.raises(rm.ControlRejected):
+        manager.confirm_home_at_rest(at_rest)
+    assert manager.status()["home_ready"] is False
+
+
+def test_home_confirm_route_on_a_backend_without_a_physical_arm(client: TestClient):
+    response = client.post("/api/robot/home/confirm")
+    assert response.status_code == 200, response.text
+    assert response.json()["rest_source"] == "no physical arm"
+    assert client.get("/api/robot/status").json()["home_ready"] is True
 
 
 class LateTicks:
@@ -1172,3 +1240,104 @@ def test_a_descent_without_a_plan_falls_back_at_once(client: TestClient):
     # A second finisher finds the descent claimed and only reports the torque truth.
     assert manager._collapse_fallback(run, "error", "again") is True
     assert len(_events("safety.collapse.fallback")) == 1
+
+
+# --- long descents (P0, rollouts #2 and #3 on Thor, 2026-12-11) ----------------------
+
+
+def _start_extended(manager: RobotManager, shoulder_lift: float = 40.0) -> None:
+    """Put the mock arm in an extended eval pose: about 135 deg from rest, as on Thor."""
+
+    manager.follower().bus._pos["shoulder_lift"] = shoulder_lift
+
+
+def test_a_long_descent_with_late_ticks_still_finishes_at_rest(
+    client: TestClient, manager_clock, monkeypatch
+):
+    """Rollout #3: 135 deg at 15 deg/s on a busy bus used to time out 3.7 deg short.
+
+    The trajectory clock advances at most one period per tick, so when each
+    tick's bus I/O takes longer than a period the descent takes longer than
+    distance / speed. The old bound (distance / speed + 2 s) cut it with a
+    fault; the bound now scales with the descent.
+    """
+
+    manager = get_manager()
+    _start_extended(manager)
+    _armed(manager)
+    follower = manager.follower()
+    original = follower.read_positions
+
+    def busy_bus() -> dict[str, float]:
+        manager_clock.now += 1.25 / RATE  # each tick's bus I/O outlasts the period
+        return original()
+
+    monkeypatch.setattr(follower, "read_positions", busy_bus)
+
+    assert manager.request_stop(StopKind.COLLAPSE, reason="after eval").collapsing
+    assert _wait_for(lambda: _finished(manager))
+
+    (start,) = _events("safety.collapse.start")
+    assert start["detail"]["distance_deg"] == pytest.approx(135.0, abs=0.5)
+    assert start["detail"]["duration_s"] + 2.0 < 12.0  # the old bound would have applied
+    assert _events("safety.collapse.fallback") == []
+    (done,) = _events("safety.collapse.done")
+    assert done["detail"]["duration_s"] > start["detail"]["duration_s"] + 2.0  # past the old bound
+    assert done["detail"]["torque_off"] is True and manager.fault is None
+    assert manager.status()["home_ready"] is True
+
+
+def test_the_bound_scales_with_the_descent_and_has_a_cap(client: TestClient):
+    from so101.config import COLLAPSE_TIMEOUT_MAX_S, collapse_timeout_bound
+
+    assert collapse_timeout_bound(135.385, 15.0) == pytest.approx(135.385 / 15.0 * 1.5 + 2.0)
+    assert collapse_timeout_bound(156.0, 15.0) > 156.0 / 15.0 + 2.0  # rollout #2's descent
+    assert collapse_timeout_bound(0.0, 15.0) == pytest.approx(2.0)
+    assert collapse_timeout_bound(10_000.0, 15.0) == COLLAPSE_TIMEOUT_MAX_S
+
+
+def test_settled_within_the_stall_tolerance_at_the_bound_counts_as_arrived(
+    client: TestClient, monkeypatch
+):
+    """Rollout #2-era timeout at 1.8 deg to go: close enough, just not still for 0.5 s yet.
+
+    A steady offset under the stall tolerance (sag near a limit) at the bound is
+    the normal end of a Home, not a fault.
+    """
+
+    manager = get_manager()
+    _armed(manager)
+    bus = manager.follower().bus
+    original = bus.read_positions
+
+    def sagging() -> dict[str, float]:
+        out = original()
+        out["shoulder_lift"] += 2.0  # 2 deg short of rest, as Thor's Homes end
+        return out
+
+    monkeypatch.setattr(bus, "read_positions", sagging)
+    # A bound that ends just after the trajectory does, before a 0.5 s stall can form.
+    distance = max(abs(MODEL_REST_POSE[joint]) for joint in ARM)
+    monkeypatch.setattr(manager.settings, "collapse_timeout_seconds", distance / SPEED + 0.3)
+
+    assert manager.request_stop(StopKind.COLLAPSE, reason="sag").collapsing
+    assert _wait_for(lambda: _finished(manager))
+
+    assert _events("safety.collapse.fallback") == []
+    (done,) = _events("safety.collapse.done")
+    assert done["detail"]["final_error_deg"] == pytest.approx(2.0, abs=0.5)
+    assert done["detail"]["joint_error_deg"]["shoulder_lift"] == pytest.approx(2.0, abs=0.5)
+    assert manager.fault is None
+
+
+def test_the_done_event_names_each_joints_final_error(client: TestClient):
+    manager = get_manager()
+    _armed(manager)
+
+    assert manager.request_stop(StopKind.COLLAPSE, reason="per joint").collapsing
+    assert _wait_for(lambda: _finished(manager))
+
+    (done,) = _events("safety.collapse.done")
+    errors = done["detail"]["joint_error_deg"]
+    assert set(errors) == set(ARM)
+    assert max(errors.values()) == pytest.approx(done["detail"]["final_error_deg"], abs=1e-3)

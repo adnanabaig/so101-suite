@@ -1324,7 +1324,12 @@ def test_sighup_stops_so101_serve_gracefully(tmp_path):
     command = [sys.executable, "-m", "so101.cli", "serve", "--port", str(port)]
     with log.open("wb") as out:
         server = subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env
+            command,
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            env=env,
         )
     try:
         with httpx.Client(

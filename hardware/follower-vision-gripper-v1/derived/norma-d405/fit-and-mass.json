@@ -1,0 +1,162 @@
+{
+  "assumptions": {
+    "horn_face_offset_mm": 0.95,
+    "horn_indexing": "unmeasured; all roll offsets checked",
+    "rest_pose": "data/real/rest_pose.json"
+  },
+  "rest": {
+    "base": {
+      "max_inside_fraction": 0.016,
+      "at_phi": 285,
+      "min_height_above_table_mm": 58.2
+    },
+    "gear": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 90.2
+    },
+    "shield_a": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 75.5
+    },
+    "shield_b": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 75.6
+    },
+    "wiring_bracket": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 80.4
+    },
+    "servo": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 71.7
+    },
+    "jaws open": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 54.4
+    },
+    "jaws closed": {
+      "max_inside_fraction": 0.0,
+      "at_phi": null,
+      "min_height_above_table_mm": 63.8
+    }
+  },
+  "mass": {
+    "items": [
+      {
+        "part": "base",
+        "mass_g": 40.9,
+        "com_mm_step_frame": [
+          24.9,
+          -2.5,
+          29.8
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "shield_a",
+        "mass_g": 2.5,
+        "com_mm_step_frame": [
+          24.8,
+          22.6,
+          38.8
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "shield_b",
+        "mass_g": 2.5,
+        "com_mm_step_frame": [
+          24.8,
+          -27.6,
+          38.8
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "wiring_bracket",
+        "mass_g": 0.2,
+        "com_mm_step_frame": [
+          57.5,
+          -2.6,
+          55.3
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "jaw_a",
+        "mass_g": 14.5,
+        "com_mm_step_frame": [
+          22.6,
+          -30.0,
+          0.1
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "jaw_b",
+        "mass_g": 14.5,
+        "com_mm_step_frame": [
+          27.0,
+          24.9,
+          0.1
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "gear",
+        "mass_g": 2.8,
+        "com_mm_step_frame": [
+          24.8,
+          -2.5,
+          14.3
+        ],
+        "basis": "slicer estimate"
+      },
+      {
+        "part": "STS3215 servo (reuse motor 6)",
+        "mass_g": 55.0,
+        "com_mm_step_frame": [
+          37.7,
+          -2.5,
+          35.9
+        ],
+        "basis": "typical value, MEASURE"
+      },
+      {
+        "part": "idler + servo horn",
+        "mass_g": 6.0,
+        "com_mm_step_frame": [
+          24.8,
+          -2.5,
+          37.0
+        ],
+        "basis": "typical value, MEASURE"
+      },
+      {
+        "part": "9x M3x8 + 6x M2x6",
+        "mass_g": 6.0,
+        "com_mm_step_frame": [
+          24.8,
+          -2.5,
+          40.0
+        ],
+        "basis": "typical value"
+      }
+    ],
+    "total_g": 144.8,
+    "com_mm_step_frame": [
+      29.8,
+      -2.5,
+      26.9
+    ],
+    "com_below_horn_face_mm": 35.8,
+    "com_offset_from_roll_axis_mm": 5.0,
+    "note": "Gripper only (no camera, no cable). Upstream claim: ~91 g PLA consumption; not a tool mass."
+  }
+}

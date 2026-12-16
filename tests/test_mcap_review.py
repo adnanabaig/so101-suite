@@ -3,7 +3,12 @@ import json
 import pytest
 from mcap.writer import Writer
 
-from so101.services.mcap_review import McapReview, compressed_jpeg
+from so101.services.mcap_review import (
+    McapReview,
+    compressed_image,
+    compressed_jpeg,
+    image_media_type,
+)
 
 EPISODE = "a" * 32
 JPEG = b"\xff\xd8\xfftest\xff\xd9"
@@ -36,7 +41,14 @@ def review(tmp_path):
             metadata,
             900_000_000,
             json.dumps(
-                {"episode_id": EPISODE, "operator_id": "private", "task": "tuning"}
+                {
+                    "episode_id": EPISODE,
+                    "operator_id": "private",
+                    "task": "tuning",
+                    "robot_model": "02",
+                    "software_build": "0001",
+                    "wrist_mount": "wo-015",
+                }
             ).encode(),
             900_000_000,
         )
@@ -68,6 +80,9 @@ def test_recorded_timeline_keeps_clock_identity_and_separates_intent_command_obs
     assert result["ticks"][0]["action"] == {"wrist_roll.pos": 1}
     assert result["ticks"][0]["desired_action"] == {"wrist_roll.pos": 2}
     assert result["profile"] == {"max_velocity": 90}
+    assert result["robot_model"] == "02"
+    assert result["software_build"] == "0001"
+    assert result["wrist_mount"] == "wo-015"
     assert "operator_id" not in json.dumps(result)
     snapshot = review.snapshot(EPISODE, "/recording/metadata", 0)
     assert snapshot["record"]["data"]["task"] == "tuning"
@@ -162,3 +177,14 @@ def test_arbitrary_paths_and_unacknowledged_recordings_cannot_be_read(review):
 def test_camera_decoder_rejects_malformed_or_non_jpeg_data(payload):
     with pytest.raises(ValueError):
         compressed_jpeg(payload)
+
+
+def test_camera_decoder_preserves_png_payload():
+    import base64
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jNQAAAABJRU5ErkJggg=="
+    )
+    payload = b"\x12" + bytes([len(png)]) + png
+    assert compressed_image(payload) == png
+    assert image_media_type(png) == "image/png"

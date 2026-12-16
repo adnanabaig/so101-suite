@@ -30,8 +30,12 @@ def test_every_setting_has_an_entry():
     assert SETTINGS - set(_entries()) == set()
 
 
-def test_ports_are_obvious_placeholders_and_one_camera_is_configured():
+def test_ports_are_the_documented_udev_names_and_one_camera_is_configured():
+    # The template names the stable udev symlinks docs/hardware-setup.md installs,
+    # never a host-specific /dev/ttyACM* that renumbers on replug.
     entries = _entries()
-    assert entries["SO101_FOLLOWER_PORT"] == "/dev/tty.usbmodemXXXX"
-    assert entries["SO101_LEADER_PORT"] == "/dev/tty.usbmodemYYYY"
+    assert entries["SO101_FOLLOWER_PORT"] == "/dev/so101-follower"
+    assert entries["SO101_LEADER_PORT"] == "/dev/so101-leader"
+    setup = (Path(__file__).resolve().parents[1] / "docs/hardware-setup.md").read_text()
+    assert "SO101_FOLLOWER_PORT=/dev/so101-follower" in setup
     assert entries["SO101_CAMERAS"] == Settings.model_fields["cameras"].default == "0"

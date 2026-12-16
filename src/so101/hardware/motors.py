@@ -25,8 +25,11 @@ from ..logging import get_logger
 from .backend import current_backend
 from .health import (
     HealthLimits,
+    HealthThresholds,
     MockHealthModel,
     ServoHealthSample,
+    convert_voltage,
+    grade_voltage,
     read_motors_bus_health,
     read_motors_bus_limits,
 )
@@ -785,6 +788,39 @@ class FeetechBus:
                 return commanded
 
         raise RuntimeError("unsupported non-modern LeRobot backend")
+
+    def check_motion_supply(self) -> None:
+        """Require a fresh, usable voltage reading from every servo before motion."""
+        if not self.connected or self._bus is None:
+            raise HardwareUnavailableError(f"{self.name} arm bus is disconnected")
+        try:
+            thresholds = HealthThresholds.from_settings(
+                get_settings(), "leader" if self._is_leader else "follower"
+            )
+            raw = self._bus.sync_read(
+                "Present_Voltage", list(JOINT_NAMES), normalize=False, num_retry=0
+            )
+        except Exception as exc:
+            raise HardwareUnavailableError(
+                f"{self.name} arm could not verify servo supply. Check power and cabling: {exc}"
+            ) from exc
+        problems = []
+        for joint in JOINT_NAMES:
+            value = raw.get(joint)
+            if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                problems.append(f"{joint}: no usable supply reading")
+                continue
+            volts = convert_voltage(value)
+            level, limit, relation = grade_voltage(volts, thresholds)
+            if level == "critical":
+                problems.append(
+                    f"{joint}: {volts:g} V {relation} {limit:g} V "
+                    f"({thresholds.supply_profile} profile)"
+                )
+        if problems:
+            raise HardwareUnavailableError(
+                f"{self.name} arm supply check blocked motion: {', '.join(problems)}"
+            )
 
     def set_torque(self, enabled: bool) -> None:
         """Torque on, or torque off on every motor with read-back.

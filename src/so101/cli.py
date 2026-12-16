@@ -26,6 +26,8 @@ from rich.table import Table
 
 from . import JOINT_NAMES, __version__
 from .cli_bringup import app as bringup_app
+from .cli_mcap import app as mcap_app
+from .cli_trial import app as trial_app
 from .config import get_settings
 from .logging import setup_logging
 
@@ -1000,6 +1002,8 @@ def joints() -> None:
 
 app.add_typer(__import__("so101.cli_sim", fromlist=["sim_app"]).sim_app, name="sim")
 app.add_typer(bringup_app)  # so101 preflight | rest-pose | hil (bring-up kit)
+app.add_typer(trial_app, name="trial")
+app.add_typer(mcap_app, name="mcap")
 
 if __name__ == "__main__":
     app()

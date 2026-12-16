@@ -70,7 +70,7 @@ export default function JointBars({
               />
               {/* commanded marker */}
               <div
-                className="absolute inset-y-0 w-0.5 bg-emerald-300 shadow-sm shadow-emerald-400/50"
+                className="absolute inset-y-0 w-0.5 bg-emerald-300"
                 style={{ left: `${pct(act, range)}%` }}
               />
             </div>

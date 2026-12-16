@@ -403,6 +403,16 @@ def test_cli_run_defaults_fps_and_task_from_the_checkpoint():
 def test_cli_run_refuses_vla_without_task_on_real_backend(monkeypatch):
     path = _checkpoint(config={"type": "smolvla"})
     _real_mode(monkeypatch)
+    # Standalone CLI motion on the real backend is refused at the single-bus-owner
+    # gate before loading any weights (exit 3); real rollouts go through RobotManager.
+    result, text = _invoke("run", str(path), "--duration", "0.02")
+    assert result.exit_code == 3
+    assert "rollout done" not in text
+
+    # On a non-mock backend that allows standalone runs (sim), preflight refuses
+    # a language-conditioned VLA checkpoint without a task instruction (exit 1).
+    monkeypatch.setenv("SO101_BACKEND", "sim")
+    get_settings.cache_clear()
     result, text = _invoke("run", str(path), "--duration", "0.02")
     assert result.exit_code == 1
     assert "needs a task" in text

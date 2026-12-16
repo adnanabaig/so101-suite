@@ -46,7 +46,7 @@ Measured with MuJoCo 3.14.0 on an arm64 Mac (macOS 26).
 | `SO101_SIM_TASK` | `pick_lift` | default task for `so101 sim`, and the scene of the simulated robot (`reach`, `pick_lift`, `pick_place`) |
 | `SO101_SIM_SEED` | `0` | default first seed, 0 or more; episode *i* uses seed + *i* (the simulated robot too) |
 | `SO101_SIM_CAMERAS` | `front,wrist_cam` | cameras of the simulated robot backend |
-| `SO101_SIM_IMAGE_SIZE` | `320x240` | default frame size, `16x16` to `1280x960` |
+| `SO101_SIM_IMAGE_SIZE` | `320x240` | default frame size, `16x16` to `1920x1080` |
 | `SO101_SIM_REALTIME` | `true` | pace the simulated robot backend to the wall clock |
 | `SO101_SIM_ENGINE` | `auto` | `/api/simulation` engine: `auto`, `kinematic` or `mujoco` |
 | `SO101_BACKEND` | follows `SO101_MOCK` | `mock`, `sim` or `real`; `SO101_MOCK=1` with `real` or `sim` is an error |
@@ -383,7 +383,7 @@ A 1 s preview takes about 8 ms.
 returns one frame of the live scene:
 
 - `camera` is `front` or `wrist_cam`.
-- The size is 16x16 to 1280x960.
+- The size is 16x16 to 1920x1080.
 - `format` is `jpeg`, `jpg` or `png`. `quality` (10-95) applies to JPEG.
 - JPEG needs Pillow or OpenCV. Without either, the response is PNG, so check
   `Content-Type`.
@@ -594,7 +594,7 @@ needs the extra. The module docstring has the details.
 
 ## Rendering
 
-Cameras: `front` and `wrist_cam`, any size from 16x16 to 1280x960. One
+Cameras: `front` and `wrist_cam`, any size from 16x16 to 1920x1080. One
 dedicated thread owns the OpenGL context and renders from a copied snapshot of
 the world, so physics never waits for a frame and a frame never shows a
 half-finished step. PNG encoding is pure Python; JPEG needs Pillow or OpenCV
@@ -755,7 +755,7 @@ keeps its own copy:
 
 The render thread keeps one GL context per scene, whatever frame sizes are
 asked for, and at most 2; a third scene closes the least recently used. Each
-context holds the scene's uploaded meshes and a multisampled 1280x960
+context holds the scene's uploaded meshes and a multisampled 1920x1080
 offscreen buffer, about 65-70 MB on this Mac. The render thread therefore
 holds at most about 140 MB of contexts plus its 4 scene states. Cycling 9
 frame sizes for 1,800 frames kept RSS flat.

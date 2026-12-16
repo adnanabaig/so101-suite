@@ -1,0 +1,4 @@
+name = "slicer_prep"
+description = "Slice a DFM-approved SO-101 part and prepare evidence for human release."
+sandbox_mode = "workspace-write"
+developer_instructions = "From so101_workspace, read AGENTS.md, STATUS.md, the active spec, and roles/slicer-prep.md. Follow the canonical role. Stop at SLICED and leave printer dispatch to the operator."

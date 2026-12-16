@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+if [ "$(/usr/bin/id -u)" != 0 ]; then
+    exec "$HOME/.local/bin/roboselect" "$@"
+fi
+
+# Use the sudo caller's user service manager and drop privileges before
+# executing any code in their home directory.
+operator=${SUDO_USER:-}
+if [ -z "$operator" ] || ! operator_uid=$(/usr/bin/id -u -- "$operator") ||
+    [ "$operator_uid" = 0 ]; then
+    printf '%s\n' 'Run sudo roboselect from the Thor operator account.' >&2
+    exit 1
+fi
+
+operator_home=$(/usr/bin/getent passwd "$operator_uid" | /usr/bin/cut -d: -f6)
+runtime_dir="/run/user/$operator_uid"
+if [ -z "$operator_home" ] || [ ! -S "$runtime_dir/bus" ]; then
+    printf '%s\n' 'The Thor operator user service manager is unavailable.' >&2
+    exit 1
+fi
+
+exec /usr/sbin/runuser --user "$operator" -- /usr/bin/env -i \
+    "HOME=$operator_home" "USER=$operator" "LOGNAME=$operator" \
+    "PATH=/usr/local/bin:/usr/bin:/bin" "XDG_RUNTIME_DIR=$runtime_dir" \
+    "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime_dir/bus" \
+    "$operator_home/.local/bin/roboselect" "$@"

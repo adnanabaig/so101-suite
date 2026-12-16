@@ -1,0 +1,24 @@
+{
+  "part_name": "d405_stock_wrist_shell_dock",
+  "material": "Kingroon PETG",
+  "description": "A fixed angled adapter for the SO-101 stock wrist and a removable RealSense D405 case with a rear shell and front snap bezel.",
+  "source_interface": "hardware/follower-vision-gripper-v1/derived/stock-wrist-d405-shell",
+  "fasteners": {
+    "wrist_mount": "Reuse the two existing M3 screws and locator geometry.",
+    "case_to_adapter": "Use captured rails and a hard insertion stop; use a manually releasable snap for retention.",
+    "camera_to_case": "Retain the camera housing with the removable front snap bezel."
+  },
+  "constraints": {
+    "min_wall_mm": 2.4,
+    "max_overhang_deg": 45,
+    "camera_envelope_mm": [23.15, 42.15, 42.18],
+    "camera_pitch_deg": 41,
+    "camera_yaw_deg": -20,
+    "fit_checks": [
+      "Keep both wrist fasteners accessible before attaching the case.",
+      "Seat the dock against a hard stop so the latch carries withdrawal load only.",
+      "Check the release latch with the bezel and actual USB plug installed.",
+      "Check case installation with the dock on the wrist and check arm clearance through the stock joint range."
+    ]
+  }
+}

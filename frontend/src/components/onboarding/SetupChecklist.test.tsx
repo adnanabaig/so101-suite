@@ -150,7 +150,7 @@ describe("setup checklist on Overview", () => {
     expect(within(preflight).getByText("so101 preflight", { selector: "code" })).toBeInTheDocument();
     // The server's detail, exactly as sent.
     expect(within(preflight).getByText(NO_REPORT_DETAIL)).toBeInTheDocument();
-    expect(within(preflight).getByText(/comes with the preflight wizard/)).toBeInTheDocument();
+    expect(within(preflight).getByRole("link", { name: "Run preflight in Diagnostics" })).toHaveAttribute("href", "/diagnostics");
     expect(backend.callsTo("/api/preflight/latest", "GET")).toHaveLength(1);
     expectPreflightNeverRun();
   });

@@ -84,13 +84,34 @@ def pose(arm: str, req: PoseReadRequest) -> dict[str, Any]:
                 for index, joint in enumerate(JOINT_NAMES, 1)
             },
         }
+    return _read_physical_pose(manager, arm)
+
+
+@router.post("/pose/follower/monitor")
+def monitor_follower_pose() -> dict[str, Any]:
+    """Sample the disarmed follower without powering, calibrating or moving it."""
+    manager = get_manager()
+    if current_backend(manager.settings) != "real":
+        raise HTTPException(409, "Follower monitoring requires the real backend.")
+    return _read_physical_pose(manager, "follower", require_complete=True)
+
+
+def _read_physical_pose(manager, arm: str, *, require_complete: bool = False) -> dict[str, Any]:
     path = lerobot_calibration_file(arm, getattr(manager.settings, f"{arm}_id"))
     try:
         contents = path.read_bytes()
         calibration = json.loads(contents)
         target: Literal["follower", "leader"] = "follower" if arm == "follower" else "leader"
+        tolerance = (
+            manager.settings.home_gripper_closed_tolerance_ticks
+            if require_complete and target == "follower"
+            else 0
+        )
         result = manager.run_idle_bus_diagnostic(
-            target, lambda bus: read_calibration_pose(bus, calibration)
+            target,
+            lambda bus: read_calibration_pose(
+                bus, calibration, gripper_closed_tolerance_ticks=tolerance
+            ),
         )
         if path.read_bytes() != contents:
             raise ValueError("Installed calibration changed during the read; retry")
@@ -101,10 +122,17 @@ def pose(arm: str, req: PoseReadRequest) -> dict[str, Any]:
     payload = {
         **result,
         "arm": arm,
-        "backend": backend,
+        "backend": "real",
         "calibration_sha256": hashlib.sha256(contents).hexdigest(),
         "complete": len(result["observation"]) == len(JOINT_NAMES),
     }
+    if require_complete and not payload["complete"]:
+        failures = [
+            f"motor {info['motor_id']} ({joint}): " + ", ".join(info["issues"])
+            for joint, info in result["joints"].items()
+            if info["issues"]
+        ]
+        raise HTTPException(409, f"{arm.capitalize()} encoder check failed. " + "; ".join(failures))
     remember_pose(arm, payload)
     return payload
 

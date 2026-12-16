@@ -1,0 +1,36 @@
+
+== plate A_carrier: carrier; return_code 0 Success.
+   97 min (support 17 min), 31 g PETG at 1.27 g/cm³ (slicer volume 24.3 cm³), warning: none
+   X2D start G-code present: True; filament: "Generic PETG @BBL X2D 0.4 nozzle"; support samples 131820
+   carrier: registered to the as-sliced mesh (z-rotation 0°, mean surface error 0.000 mm); support samples within 0.3 mm of the part 1642
+      PASS  support contact (< 0.3 mm) on HX clamp pads z 53.57: 0 samples; nearest support 1.67 mm
+      PASS  support contact (< 0.3 mm) on split face z 25: 0 samples; nearest support 0.38 mm
+      PASS  support contact (< 0.3 mm) on L1 pad face: 0 samples; nearest support inf mm
+      PASS  support contact (< 0.3 mm) on L1 key: 0 samples; nearest support inf mm
+      PASS  support contact (< 0.3 mm) on seat face z 62.78: 0 samples; nearest support 0.80 mm
+      support contact cells (Norma, 2 mm, most first): [[32.0, -22.0, 58.0], [14.0, 18.0, 58.0], [40.0, -20.0, 58.0], [28.0, -20.0, 58.0], [44.0, 10.0, 58.0], [60.0, -16.0, 58.0]]
+
+== plate B_face: face; return_code 0 Success.
+   115 min (support 14 min), 31 g PETG at 1.27 g/cm³ (slicer volume 24.4 cm³), warning: none
+   + 6 support blockers on the face holes, re-sliced: return_code 0 Success.
+   114 min (support 14 min), 31 g PETG (slicer volume 24.3 cm³), warning: none
+   X2D start G-code present: True; filament: "Generic PETG @BBL X2D 0.4 nozzle"; support samples 133937
+   face: registered to the as-sliced mesh (z-rotation 0°, mean surface error 0.000 mm); support samples within 0.3 mm of the part 1295
+      PASS  support contact (< 0.3 mm) on motor-contact floor: 0 samples; nearest support 0.39 mm
+      PASS  support contact (< 0.3 mm) on split face z 25: 0 samples; nearest support 0.34 mm
+      PASS  support contact (< 0.3 mm) on pin bore (6.7, 11.7): 0 samples; nearest support inf mm
+      PASS  support contact (< 0.3 mm) on pin bore (56.3, -17.95): 0 samples; nearest support 0.63 mm
+      PASS  support contact (< 0.3 mm) on screw bore + head seat (11.8, 8.8): 0 samples; nearest support 0.39 mm
+      PASS  support contact (< 0.3 mm) on screw bore + head seat (11.8, -13.9): 0 samples; nearest support 0.74 mm
+      PASS  support contact (< 0.3 mm) on screw bore + head seat (52.5, 12.85): 0 samples; nearest support inf mm
+      PASS  support contact (< 0.3 mm) on screw bore + head seat (52.0, -17.95): 0 samples; nearest support 0.30 mm
+      INFO  support contact on screw counterbore mouth rims z 18 / 17.53 (info): 0 samples (scar on a clearance wall, not a datum)
+      INFO  support contact on HX lateral wall y -15.11 (0.2 clearance, info): 0 samples (scar on a clearance wall, not a datum)
+      INFO  support contact on HX lateral wall y 10.03 (0.2 clearance, info): 406 samples (scar on a clearance wall, not a datum)
+      support contact cells (Norma, 2 mm, most first): [[6.0, 8.0, 22.0], [8.0, 8.0, 22.0], [4.0, 8.0, 22.0], [8.0, 8.0, 24.0], [6.0, 8.0, 24.0], [4.0, 8.0, 24.0]]
+
+== plate C_bracket: bracket; return_code 0 Success.
+   94 min (support 0 min), 30 g PETG at 1.27 g/cm³ (slicer volume 23.9 cm³), warning: none
+   X2D start G-code present: True; filament: "Generic PETG @BBL X2D 0.4 nozzle"; support samples 0
+   bracket: registered to the as-sliced mesh (z-rotation 0°, mean surface error 0.000 mm); support samples within 0.3 mm of the part 0
+      PASS  support contact (< 0.3 mm) on key groove: 0 samples; nearest support inf mm

@@ -33,6 +33,11 @@ def client():
 
 
 def _armed(manager: RobotManager) -> str:
+    # These tests send no commands after arming, so the 500 ms command watchdog
+    # (real clock) would Halt the arm first ("command watchdog") whenever the
+    # test runs slower than that under load, and the route's own Halt would
+    # then only renew it. The watchdog is tested elsewhere; keep it out of the way.
+    manager.watchdog_ms = 60_000
     lease = manager.acquire_lease("routes", 30)
     manager.arm_control(lease["id"])
     return lease["id"]
@@ -231,6 +236,25 @@ def test_a_declared_huge_body_is_not_read_at_all(client: TestClient):
 
     assert status == 200 and read == 0
     assert manager.status()["halt"]["reason"] == "operator halt"
+
+
+def test_non_numeric_content_length_still_allows_a_bounded_halt_body(client: TestClient):
+    import asyncio
+
+    manager = get_manager()
+    _armed(manager)
+    body = json.dumps({"operator_id": OPERATOR, "reason": "operator requested stop"}).encode()
+    status, _, read = asyncio.run(
+        _post_asgi(
+            client.app,
+            "/api/robot/halt",
+            [body],
+            headers=[(b"content-length", b"invalid")],
+        )
+    )
+
+    assert status == 200 and read == 1
+    assert manager.status()["halt"]["reason"] == "operator requested stop"
 
 
 def test_an_unparseably_large_content_length_cannot_prevent_halt(client: TestClient):

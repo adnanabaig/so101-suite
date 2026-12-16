@@ -1,0 +1,4 @@
+name = "cad_builder"
+description = "Create or revise parametric SO-101 print geometry at INIT or DFM_FAIL."
+sandbox_mode = "workspace-write"
+developer_instructions = "From so101_workspace, read AGENTS.md, STATUS.md, the active spec, and roles/cad-builder.md. Follow the canonical role and checkpoint the result on disk."

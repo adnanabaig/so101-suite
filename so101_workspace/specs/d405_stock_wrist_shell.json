@@ -1,0 +1,22 @@
+{
+  "part_name": "d405_stock_wrist_shell",
+  "material": "Kingroon PETG",
+  "description": "A rear shell integrated with the existing SO-101 stock wrist attachment, a drop-in RealSense D405, and a front snap bezel.",
+  "source_interface": "hardware/follower-vision-gripper-v1/derived/stock-wrist-d405-snap-r2",
+  "fasteners": {
+    "wrist_mount": "Reuse the two original M3 screws, locations and locator geometry from the S2 wrist interface.",
+    "camera_mount": "Support the camera housing in the rear shell and retain it with two releasable bezel latches."
+  },
+  "constraints": {
+    "min_wall_mm": 2.4,
+    "max_overhang_deg": 45,
+    "camera_envelope_mm": [23.15, 42.15, 42.18],
+    "camera_pitch_deg": 41,
+    "camera_yaw_deg": -20,
+    "fit_checks": [
+      "Preserve wrist screw and driver access before the camera is seated.",
+      "Clear the camera insertion path, lens opening, USB plug, jaws and wrist.",
+      "Check both bezel latches and leave access to release them."
+    ]
+  }
+}

@@ -23,7 +23,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from so101 import config  # noqa: E402
 from so101.data.dataset import get_dataset  # noqa: E402
+from so101.data.recorder import EpisodeRecorder  # noqa: E402
 from so101.hardware import cameras as cameras_module  # noqa: E402
+from so101.hardware import lerobot_paths  # noqa: E402
 from so101.hardware.cameras import CameraUnavailableError  # noqa: E402
 from so101.services.app import create_app  # noqa: E402
 from so101.services.robot_manager import get_manager, reset_manager  # noqa: E402
@@ -44,13 +46,17 @@ class _BlockCameraStacks(importlib.abc.MetaPathFinder):
 
 
 @pytest.fixture
-def sim_env(monkeypatch: pytest.MonkeyPatch):
+def sim_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.delenv("SO101_MOCK", raising=False)
     monkeypatch.setenv("SO101_BACKEND", "sim")
     monkeypatch.setenv("SO101_CAMERAS", "0")  # the .env default
     monkeypatch.setenv("SO101_SIM_IMAGE_SIZE", "32x24")
     monkeypatch.setenv("SO101_SIM_TASK", "reach")
     monkeypatch.setattr(cameras_module, "_IGNORED_UNDER_SIM", set())
+    monkeypatch.setattr(
+        lerobot_paths, "lerobot_calibration_root", lambda: (tmp_path / "calibration", "test")
+    )
+    monkeypatch.setattr(EpisodeRecorder, "_find_lerobot_dataset", lambda self: None)
     blocker = _BlockCameraStacks()
     for name in ("cv2", "pyrealsense2"):
         monkeypatch.delitem(sys.modules, name, raising=False)
@@ -78,7 +84,7 @@ def _wait_for(predicate, timeout_s: float = 20.0) -> bool:
 
 
 def test_recording_under_sim_films_the_simulated_cameras(
-    sim_env: _BlockCameraStacks, caplog: pytest.LogCaptureFixture
+    sim_env: _BlockCameraStacks, supervise, caplog: pytest.LogCaptureFixture
 ) -> None:
     with (
         caplog.at_level("WARNING", logger="so101.hardware.cameras"),

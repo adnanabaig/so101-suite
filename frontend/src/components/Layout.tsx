@@ -68,7 +68,7 @@ export function ConnectionIndicator() {
   return (
     <div
       data-testid="connection-indicator"
-      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-white/5 bg-slate-950/60 px-2.5 py-2 shadow-inner shadow-black/20 sm:px-3"
+      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 px-2.5 py-2 sm:px-3"
       title={`${label} (${detail})`}
     >
       <span aria-hidden="true" className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${tone}`}>
@@ -76,7 +76,7 @@ export function ConnectionIndicator() {
       </span>
       <div className="sr-only sm:not-sr-only sm:min-w-0 sm:leading-none">
         <div className="truncate text-[11px] font-semibold text-slate-200">{label}</div>
-        <div className="mt-1 font-mono text-[9px] text-muted">{detail}</div>
+        <div className="mt-1 font-mono text-[10px] tabular-nums text-muted">{detail}</div>
       </div>
     </div>
   );
@@ -227,7 +227,7 @@ function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <div ref={sidebarRef} className="fixed inset-y-0 left-0 z-30 hidden w-20 border-r border-white/5 lg:block">
+      <div ref={sidebarRef} className="fixed inset-y-0 left-0 z-30 hidden w-20 border-r border-slate-800 lg:block">
         <Sidebar id="sidebar-nav" compact />
       </div>
 
@@ -240,13 +240,13 @@ function Shell({ children }: { children: ReactNode }) {
             className="absolute inset-0 bg-black/70 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 w-[min(19rem,88vw)] border-r border-white/10 shadow-2xl">
+          <div className="absolute inset-y-0 left-0 w-[min(19rem,88vw)] border-r border-slate-800 shadow-2xl">
             <Sidebar id={drawerNavId} navRef={drawerNavRef} onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
       )}
 
-      <div className={`lg:pl-20 ${operate ? "lg:flex lg:h-dvh lg:flex-col" : ""}`}>
+      <div className={`lg:pl-20 ${operate ? "flex h-dvh flex-col overflow-hidden" : ""}`}>
         <header aria-label="Global robot stops" className="fixed right-3 top-3 z-50 flex items-center gap-1.5 rounded-xl bg-slate-950/90 p-1 shadow-lg backdrop-blur-sm sm:gap-2">
           <ErrorLog />
           <SafetyBar compact />
@@ -255,7 +255,7 @@ function Shell({ children }: { children: ReactNode }) {
           ref={menuButtonRef}
           type="button"
           onClick={() => setMobileOpen((open) => !open)}
-          className="fixed left-3 top-3 z-50 rounded-xl border border-white/10 bg-slate-950 p-2.5 text-slate-300 hover:bg-slate-900 lg:hidden"
+          className="fixed left-3 top-3 z-50 rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-slate-300 hover:bg-slate-900 lg:hidden"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
           aria-controls={mobileOpen ? drawerNavId : undefined}
@@ -275,9 +275,9 @@ function Shell({ children }: { children: ReactNode }) {
           ref={mainRef}
           tabIndex={-1}
           aria-label={label}
-          className={`workstation-grid focus:outline-hidden ${operate ? "p-3 pt-20 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:pt-3" : "min-h-screen p-4 pt-20 sm:p-6 sm:pt-20 xl:p-8 xl:pt-20"}`}
+          className={`workstation-grid focus:outline-hidden ${operate ? "min-h-0 flex-1 overflow-hidden p-3 pt-16 lg:pt-3" : "min-h-screen p-4 pt-20 sm:p-6 sm:pt-20 xl:p-8 xl:pt-20"}`}
         >
-          <div className={`mx-auto w-full ${operate ? "lg:h-full lg:min-h-0" : "max-w-[1600px]"}`}>
+          <div className={`mx-auto w-full ${operate ? "h-full min-h-0" : "max-w-[1600px]"}`}>
             <ErrorBoundary resetKey={currentPath}>{children}</ErrorBoundary>
           </div>
         </main>

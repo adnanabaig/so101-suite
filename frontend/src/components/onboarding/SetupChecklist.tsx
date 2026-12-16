@@ -143,7 +143,7 @@ function Checklist({
 
   const extras: Partial<Record<SetupItem["id"], ReactNode>> = {
     preflight: preflightAction ?? (
-      <span className="text-[11px] text-slate-400">Running preflight from this page comes with the preflight wizard.</span>
+      <Link to="/diagnostics" className="text-[11px] text-cyan-300 underline">Run preflight in Diagnostics</Link>
     ),
     stops: (
       <>
@@ -201,7 +201,7 @@ function Checklist({
  * First-run setup checklist for Overview. Every item comes from the server
  * (capabilities, saved calibration, the last preflight report) except the
  * stops acknowledgement. Hiding it persists in this browser; Settings shows
- * it again. `preflightAction` is the slot for the wave-2 preflight wizard.
+ * it again. `preflightAction` can override the link to Diagnostics.
  */
 export default function SetupChecklist({
   capabilities,

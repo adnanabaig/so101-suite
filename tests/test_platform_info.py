@@ -1975,7 +1975,9 @@ def test_update_env_file_tightens_a_file_others_can_read_and_says_so(tmp_path):
 
 
 def test_update_env_file_crash_mid_write_keeps_the_old_file(tmp_path, monkeypatch):
-    path = tmp_path / ".env"
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    path = config_dir / ".env"
     old = "SO101_HF_TOKEN=hf_secret\nSO101_DATA_DIR=/old\n"
     path.write_text(old, encoding="utf-8")
     real_open = io.open
@@ -2010,11 +2012,13 @@ def test_update_env_file_crash_mid_write_keeps_the_old_file(tmp_path, monkeypatc
         pi.update_env_file(path, {"SO101_DATA_DIR": "/new"}, replace=True)
     monkeypatch.undo()
     assert path.read_text("utf-8") == old  # never truncated or half-written
-    assert [p.name for p in tmp_path.iterdir()] == [".env"]  # no temporary file left
+    assert list(config_dir.iterdir()) == [path]
 
 
 def test_update_env_file_replace_failure_keeps_the_old_file(tmp_path, monkeypatch):
-    path = tmp_path / ".env"
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    path = config_dir / ".env"
     path.write_text("SO101_DATA_DIR=/old\n", encoding="utf-8")
 
     def no_replace(src, dst):
@@ -2024,7 +2028,7 @@ def test_update_env_file_replace_failure_keeps_the_old_file(tmp_path, monkeypatc
     with pytest.raises(OSError, match="simulated"):
         pi.update_env_file(path, {"SO101_DATA_DIR": "/new"}, replace=True)
     assert path.read_text("utf-8") == "SO101_DATA_DIR=/old\n"
-    assert [p.name for p in tmp_path.iterdir()] == [".env"]
+    assert list(config_dir.iterdir()) == [path]
 
 
 @posix_only

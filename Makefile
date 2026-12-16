@@ -141,8 +141,22 @@ test: ## Run the test suite (mock hardware, no device needed) within the skip bu
 
 .PHONY: coverage
 coverage: ## Tests with branch coverage and the skip budget, then enforce coverage-floors.toml
-	SO101_MOCK=1 $(PY) -m pytest --cov --cov-report=term --cov-report=json:coverage.json $(SKIP_BUDGET)
-	$(PY) scripts/check_coverage.py coverage.json
+	@set -eu; \
+	so101_coverage_dir=$$(mktemp -d .so101-coverage.XXXXXXXX); \
+	trap 'rmdir "$$so101_coverage_dir" 2>/dev/null || true' EXIT; \
+	pytest_status=0; \
+	SO101_MOCK=1 $(PY) -m pytest --cov --cov-report=term \
+		--cov-report=json:"$$so101_coverage_dir/coverage.json" $(SKIP_BUDGET) || pytest_status=$$?; \
+	if test -f "$$so101_coverage_dir/coverage.json"; then \
+		mv "$$so101_coverage_dir/coverage.json" coverage.json; \
+		floor_status=0; \
+		$(PY) scripts/check_coverage.py coverage.json || floor_status=$$?; \
+	else \
+		echo "pytest did not write a fresh coverage report"; \
+		floor_status=1; \
+	fi; \
+	if test "$$pytest_status" -ne 0; then exit "$$pytest_status"; fi; \
+	exit "$$floor_status"
 
 .PHONY: lint
 lint: ## Ruff lint + format check, mypy

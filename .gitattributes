@@ -28,3 +28,12 @@
 *.npz binary
 *.sqlite3 binary
 *.whl binary
+
+# CAD sources stay byte-identical to their downloads.
+*.step -text
+*.STEP -text
+*.stp -text
+*.stl -text
+*.STL -text
+*.3mf binary
+*.FCStd binary

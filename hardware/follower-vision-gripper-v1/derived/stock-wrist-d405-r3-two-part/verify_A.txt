@@ -1,0 +1,60 @@
+INFO  candidate A: tilt 34.0°, yaw 20.0°, plate origin (-2.0, None), pitch 8.12
+INFO  resolved plate origin X -2.00 Y -6.26
+PASS  base: one valid B-rep solid, 4.32 cm³ (~5.5 g PETG solid; slicer infill lowers this)
+PASS  base: watertight tessellation
+PASS  plate: one valid B-rep solid, 16.79 cm³ (~21.3 g PETG solid; slicer infill lowers this)
+PASS  plate: watertight tessellation
+PASS  base vs arm meshes (wrist, servo, jaw -10..100°): max overlap 6.307 mm³, max penetration depth 0.018 mm (wrist) (≤ 0.05 mm = face contact within STL tolerance)
+PASS  plate vs arm meshes (wrist, servo, jaw -10..100°): max overlap 0.000 mm³, max penetration depth 0.000 mm (wrist) (≤ 0.05 mm = face contact within STL tolerance)
+PASS  camera vs arm meshes (wrist, servo, jaw -10..100°): max overlap 0.000 mm³, max penetration depth 0.000 mm (wrist) (≤ 0.05 mm = face contact within STL tolerance)
+INFO  stock_cam_mount (reference): wrist flex ±95° x roll ±150° sweep vs wrist-flex link and lower arm: 0 of 840 pose-link pairs collide
+PASS  base: wrist flex ±95° x roll ±150° sweep vs wrist-flex link and lower arm: 0 of 840 pose-link pairs collide; 0 poses beyond the stock camera mount's own collisions
+PASS  plate: wrist flex ±95° x roll ±150° sweep vs wrist-flex link and lower arm: 0 of 840 pose-link pairs collide; 0 poses beyond the stock camera mount's own collisions
+PASS  camera: wrist flex ±95° x roll ±150° sweep vs wrist-flex link and lower arm: 0 of 840 pose-link pairs collide; 0 poses beyond the stock camera mount's own collisions
+PASS  USB plug envelope -X side (32x9x14) vs arm and mount: max overlap 0.000 mm³ (wrist)
+PASS  USB plug envelope +X side (32x9x14) vs arm and mount: max overlap 0.000 mm³ (wrist)
+PASS  base vs plate overlap 0.000 mm³ (boss in counterbore, foot on base top)
+PASS  base vs D405 body (0.05 mm inset; seat faces touch by design) overlap 0.000 mm³
+PASS  plate vs D405 body (0.05 mm inset; seat faces touch by design) overlap 0.000 mm³
+PASS  seat contact on the wrist face 425 mm² of 436 mm² face patch (97%); underside outside the patch hangs over the rounded wrist
+PASS  nothing below the wrist face (min Z 0.000)
+PASS  wrist screw X=-4.06: straight vertical driver Ø5.2 open from above to the head seat at Z=3.0
+PASS  wrist screw X=-4.06: head seats on solid floor at Z=3.0
+PASS  wrist screw X=+4.06: straight vertical driver Ø5.2 open from above to the head seat at Z=3.0
+PASS  wrist screw X=+4.06: head seats on solid floor at Z=3.0
+INFO  wrist screw heads share one open well (W 7.1); head-to-head gap 2.62 mm; no ligament between separate counterbores exists
+INFO  stock M3x8 in the wrist: tip Z=-5.0; nut (Z -3.48..-5.88) engagement 1.5 mm of 2.4 (stock-equivalent)
+INFO  stock M3x10 in the wrist: tip Z=-7.0; nut (Z -3.48..-5.88) engagement 2.4 mm of 2.4 (full)
+PASS  camera M3x8 insertion 3.0 mm (≤ 4.0 max, ≥ 2.5)
+PASS  camera screw X=-10: driver line along the screw axis clear for 70 mm behind the head
+PASS  camera screw X=+10: driver line along the screw axis clear for 70 mm behind the head
+PASS  joint (-15.5,-13.8): pilot inside the base, wall to base edge 2.4 mm (≥ 2.0)
+PASS  joint (-15.5,-13.8): boss clear of the wrist screw well by 9.9 mm
+PASS  joint (-15.5,-13.8): M3x8 head on flange top Z=10.8, tip Z=2.8 (pilot floor 1.0), thread engagement 5.5 mm in printed base, material ring 100% solid
+PASS  joint (-15.5,-13.8): vertical driver open from above with plate and camera installed
+PASS  joint (-1.0,-14.0): pilot inside the base, wall to base edge 2.2 mm (≥ 2.0)
+PASS  joint (-1.0,-14.0): boss clear of the wrist screw well by 7.5 mm
+PASS  joint (-1.0,-14.0): M3x8 head on flange top Z=10.8, tip Z=2.8 (pilot floor 1.0), thread engagement 5.5 mm in printed base, material ring 100% solid
+PASS  joint (-1.0,-14.0): vertical driver open from above with plate and camera installed
+INFO  base (prints as installed, bottom on bed): down-facing area flatter than 45° from horizontal, off the bed: 0.0 mm² in 0 facets
+INFO  base: of that, horizontal bridge area 0.0 mm², sloped overhang area 0.0 mm²
+PASS  base: no sloped overhang flatter than 45° (support-free)
+PASS  base: horizontal bridges small (0.0 mm², counterbore rings and slot peaks only)
+INFO  plate (prints as installed, bottom on bed): down-facing area flatter than 45° from horizontal, off the bed: 43.1 mm² in 252 facets
+INFO  plate: of that, horizontal bridge area 43.1 mm², sloped overhang area 0.0 mm²
+PASS  plate: no sloped overhang flatter than 45° (support-free)
+PASS  plate: horizontal bridges small (43.1 mm², counterbore rings and slot peaks only)
+INFO  lens (front-face centre) at X 8.5 Y 22.7 Z 28.8; axis [ 0.284  0.779 -0.559]; image right [ 0.94  -0.342  0.   ]
+INFO  jaw_-10  imager -9: fixed tip v 0.71 h -0.40 range 70 mm; moving tip v 0.72 h -0.33 range 69; 12 mm grasp block min margin 0.15 OCCL {'wrist'}
+INFO  jaw_-10  imager +9: fixed tip v 0.71 h -0.67 range 70 mm; moving tip v 0.72 h -0.61 range 69; 12 mm grasp block min margin 0.15 OCCL {'wrist'}
+INFO  jaw_+0   imager -9: fixed tip v 0.71 h -0.40 range 70 mm; moving tip v 0.65 h -0.14 range 76; 12 mm grasp block min margin 0.19
+INFO  jaw_+0   imager +9: fixed tip v 0.71 h -0.67 range 70 mm; moving tip v 0.65 h -0.39 range 76; 12 mm grasp block min margin 0.19
+INFO  jaw_+20  imager -9: fixed tip v 0.71 h -0.40 range 70 mm; moving tip v 0.59 h +0.22 range 83; 12 mm grasp block min margin 0.24
+INFO  jaw_+20  imager +9: fixed tip v 0.71 h -0.67 range 70 mm; moving tip v 0.59 h -0.01 range 83; 12 mm grasp block min margin 0.24
+INFO  jaw_+40  imager -9: fixed tip v 0.71 h -0.40 range 70 mm; moving tip v 0.59 h +0.59 range 82; 12 mm grasp block min margin 0.23
+INFO  jaw_+40  imager +9: fixed tip v 0.71 h -0.67 range 70 mm; moving tip v 0.59 h +0.36 range 82; 12 mm grasp block min margin 0.23
+INFO  jaw_+60  imager -9: fixed tip v 0.71 h -0.40 range 70 mm; moving tip v 0.68 h +1.04 range 73; 12 mm grasp block min margin 0.18
+INFO  jaw_+60  imager +9: fixed tip v 0.71 h -0.67 range 70 mm; moving tip v 0.68 h +0.78 range 73; 12 mm grasp block min margin 0.18
+PASS  FRAMING: both tips (and the 12 mm grasp block for jaw ≥ 0°) inside the frame for jaw -10..+40° on both imagers with margin ≥ 0.10: min margin 0.19 (OPEN_MAX=40° pending operator value M8)
+PASS  FRAMING: closed tips 0.65-0.71 down the image (target lower 35-40 %, 0.58-0.72)
+PASS  FRAMING: closed-tip axial range 70 mm ≥ 70 mm (D405 min depth at 480p; RGB alone works closer)

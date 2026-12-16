@@ -142,6 +142,7 @@ def build_run_manifest(
     """
 
     from ..policy.checkpoint import active_backend
+    from ..policy.image_inputs import export_preprocessing
     from .preflight import EpisodePlan
 
     if episodes is None:
@@ -167,6 +168,8 @@ def build_run_manifest(
         "preset": preset.name,
         "policy_type": preset.policy_type,
         "dataset": dataset,
+        # The export crop/resize a rollout must reproduce (so101.policy.image_inputs).
+        "image_preprocessing": export_preprocessing(info.path) if info is not None else None,
         "fps": info.fps if info is not None else None,
         # A single-task dataset defines the rollout task; a multi-task one
         # needs an explicit --task.

@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import threading
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -114,6 +115,87 @@ def test_cached_torque_off_never_allows_force_worker_to_kill_motor(monkeypatch):
     assert "so101-motor.service" not in forced
 
 
+def test_interrupt_during_service_teardown_does_not_escalate(monkeypatch):
+    shutdown = session.Shutdown()
+    shutdown.stage = 1
+    shutdown.halt_done.set()
+    monkeypatch.setattr(
+        session.suite, "fetch", lambda url: {"torque_state": "off", "torque_unconfirmed": False}
+    )
+    monkeypatch.setattr(session, "post_stop", lambda kind: None)
+    monkeypatch.setattr(session, "force_units", lambda units: None)
+    monkeypatch.setattr(session.subprocess, "run", lambda *args, **kwargs: shutdown.interrupt())
+
+    shutdown.finish()
+
+    assert shutdown.motor_off.is_set()
+    assert shutdown.stage == 1
+
+
+def test_orchestrator_reports_software_and_camera_faults_during_startup(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(session, "ROOT", tmp_path)
+    monkeypatch.setattr(session.suite, "require_idle_restart", lambda: None)
+    monkeypatch.setattr(session.suite, "start_services", lambda: None)
+    monkeypatch.setattr(session.suite, "recent_unit_faults", lambda unit: ["camera relay exited"])
+    monkeypatch.setattr(session.Shutdown, "finish", lambda self: None)
+    shutdown = session.Shutdown()
+    responses = iter(
+        [
+            {
+                "startup_ready": False,
+                "startup_blockers": ["D405 wrist camera feed unavailable"],
+                "services": {"so101-d405.service": {"state": "failed"}},
+                "d405": {"stream_state": "waiting for fresh frames", "detected": False},
+            },
+            None,
+        ]
+    )
+
+    def status():
+        reply = next(responses)
+        if reply is None:
+            shutdown.requested.set()
+        return reply
+
+    monkeypatch.setattr(session, "Shutdown", lambda: shutdown)
+    monkeypatch.setattr(session.suite, "status", status)
+    session.run(False)
+    output = capsys.readouterr().out
+    assert "Starting SO-101 services" in output
+    assert "D405 wrist camera feed unavailable" in output
+    assert "camera relay exited" in output
+    assert "device absent" in output
+
+
+def test_hardware_preflight_reports_which_arm_is_blocked(monkeypatch, capsys):
+    def urlopen(request, *, timeout):
+        assert request.get_method() == "POST"
+        assert request.full_url.endswith("/api/preflight")
+        return BytesIO(
+            json.dumps(
+                {
+                    "backend": "real",
+                    "rehearsal": False,
+                    "overall": "fail",
+                    "checks": [
+                        {
+                            "title": "Motor response",
+                            "arm": "leader",
+                            "status": "fail",
+                            "message": "No motors answered",
+                        }
+                    ],
+                }
+            ).encode()
+        )
+
+    monkeypatch.setattr(session.urllib.request, "urlopen", urlopen)
+    session.report_hardware_preflight(session.Shutdown())
+    assert "Motor response (leader) · No motors answered" in capsys.readouterr().out
+
+
 def test_reentrant_interrupt_cannot_deadlock_on_stage_lock(monkeypatch):
     shutdown = session.Shutdown()
     monkeypatch.setattr(session, "post_stop", lambda kind: None)
@@ -167,8 +249,7 @@ runner.ROOT=pathlib.Path({str(tmp_path)!r})
 state={{"torque_state":"on","torque_unconfirmed":False,"estopped":False}}
 runner.suite.require_idle_restart=lambda:None
 runner.suite.start_services=lambda:None
-runner.suite.status=lambda:{{"all_local_online":False,"motor":{{"backend":"real"}}}}
-runner.report_hardware_preflight=lambda shutdown:print("PREFLIGHT",flush=True)
+runner.suite.status=lambda:{{"startup_ready":True,"all_local_online":False}}
 runner.suite.fetch=lambda url:dict(state)
 def stop(kind):
  print("STOP:"+kind,flush=True)

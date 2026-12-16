@@ -7,10 +7,6 @@ import { WORKSPACES } from "./components/navigation";
 import { TelemetryProvider } from "./hooks/useTelemetry";
 import { installFakeBackend, installFakeWebSocket, settle } from "./test/harness";
 
-vi.mock("./components/InspectionWorkspace", () => ({
-  LiveInspection: () => <p>Live data</p>,
-  RecordedInspection: () => <p>Episode list</p>,
-}));
 vi.mock("./pages/TeleopRecord", () => ({ default: ({ tools }: { tools?: ReactNode }) => <><h1>Collection view</h1>{tools}</> }));
 vi.mock("./pages/Dashboard", () => ({ default: () => <h1>Overview view</h1> }));
 vi.mock("./pages/Simulation", () => ({ default: () => <h2>Simulation view</h2> }));
@@ -23,6 +19,7 @@ vi.mock("./pages/Diagnostics", () => ({ default: () => <h1>Diagnostics view</h1>
 vi.mock("./pages/Calibration", () => ({ default: () => <h1>Calibration view</h1> }));
 vi.mock("./pages/Settings", () => ({ default: () => <h1>Settings view</h1> }));
 vi.mock("./pages/AgentLab", () => ({ default: () => <h1>Agent view</h1> }));
+vi.mock("./components/InspectionWorkspace", () => ({ LiveInspection: () => null, RecordedInspection: () => null }));
 
 beforeEach(() => {
   installFakeWebSocket();
@@ -54,13 +51,13 @@ test.each(WORKSPACES.flatMap((workspace) => workspace.sections.map((section) => 
   },
 );
 
-test("SoTeleop keeps collection mounted, has no tabs, and opens specialist tools only on demand", async () => {
+test("Operate keeps collection mounted, has no tabs, and opens specialist tools only on demand", async () => {
   await open("/operate");
   const stop = screen.getByRole("button", { name: "E-stop" });
   expect(screen.getByRole("heading", { name: "Collection view" })).toBeInTheDocument();
-  expect(screen.queryByRole("navigation", { name: "SoTeleop views" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Operate views" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Simulation view" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Simulation tools" }));
+  fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
   await screen.findByRole("heading", { name: "Simulation view" });
   expect(screen.getByRole("heading", { name: "Collection view" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "E-stop" })).toBe(stop);

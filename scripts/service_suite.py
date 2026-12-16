@@ -14,8 +14,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from so101.bringup.preflight import load_latest_report
+from so101.hardware.camanalyze import CAMERA_PORTS, camera_summary, inventory, relay_facts
 from so101.services.mcap_sessions import recorder_status
 from so101.services.orchestrator import (
+    REQUIRED_UNITS,
     UNITS,
     OrchestratorStatus,
     add_service_journal,
@@ -23,9 +25,11 @@ from so101.services.orchestrator import (
     service_statuses,
     unit_states,
 )
+from so101.services.orchestrator import (
+    recent_unit_faults as recent_unit_faults,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-CAMERAS = ("obsbot", "camera_1", "camera_2", "realsense")
 
 
 def require_idle_restart():
@@ -81,35 +85,57 @@ def fetch(url):
         return json.load(response)
 
 
+def camera_status():
+    result = {}
+    for name, port in CAMERA_PORTS.items():
+        try:
+            reply = fetch(f"http://127.0.0.1:{port}/status.json")
+        except (OSError, ValueError) as error:
+            reply = {"online": False, "error": str(error)}
+        result[name] = relay_facts(reply)
+    return result
+
+
 def status():
     result = {"services": {unit: {"state": state} for unit, state in unit_states().items()}}
     for name, url in (
         ("motor", "http://127.0.0.1:8000/api/robot/status"),
         ("control", "http://127.0.0.1:8000/api/control/state"),
         ("health", "http://127.0.0.1:8000/api/robot/health"),
-        ("obsbot", "http://127.0.0.1:8765/status.json"),
-        ("camera_1", "http://127.0.0.1:8768/status.json"),
-        ("camera_2", "http://127.0.0.1:8769/status.json"),
-        ("realsense", "http://127.0.0.1:8770/status.json"),
     ):
         try:
             result[name] = fetch(url)
-            if name in CAMERAS:
-                facts = result[name]
-                facts["live"] = facts.get("live") is True and 0 <= facts.get("age_seconds", 999) < 2
         except Exception as exc:
             result[name] = {"online": False, "error": str(exc)}
+    result.update(camera_status())
     recording = recorder_status(ROOT / "data/real")
     recording["healthy"] = recorder_healthy(recording)
     result["recording"] = recording
     result["upload"] = {"enabled": False, "state": "awaiting destination and recording selection"}
+    blockers = [
+        f"{unit} is {result['services'][unit]['state']}"
+        for unit in REQUIRED_UNITS
+        if result["services"][unit]["state"] != "active"
+    ]
+    if result["motor"].get("backend") != "real":
+        blockers.append("Real robot API unavailable")
+    if not result["realsense"].get("live"):
+        blockers.append("D435i table camera feed unavailable")
+    if not result["d405"].get("live"):
+        blockers.append("D405 wrist camera feed unavailable")
+    if not result["recording"]["healthy"]:
+        blockers.append("MCAP recorder unhealthy")
+    result["startup_blockers"] = blockers
+    result["startup_ready"] = not blockers
     result["all_local_online"] = (
-        all(item["state"] == "active" for item in result["services"].values())
-        and result["motor"].get("backend") == "real"
+        result["startup_ready"]
         and all(
-            result[name].get("live") for name in ("obsbot", "camera_1", "camera_2", "realsense")
+            item["state"] == "active"
+            for unit, item in result["services"].items()
+            if unit != "so101-cad-review.service"
+            or (ROOT / ".artifacts/d405-shell-view/index.html").is_file()
         )
-        and result["recording"]["healthy"]
+        and all(result[name].get("live") for name in ("obsbot", "camera_1", "camera_2"))
     )
     result["motion_state"] = {
         "armed": result["control"].get("armed", False),
@@ -124,7 +150,7 @@ def inspection(report) -> OrchestratorStatus:
     services = service_statuses(
         {unit: info["state"] for unit, info in report["services"].items()},
         motor_ready=report["motor"].get("backend") == "real",
-        cameras={name: report[name] for name in CAMERAS},
+        cameras={name: report[name] for name in CAMERA_PORTS},
         recording=report["recording"],
     )
     add_service_journal(services)
@@ -132,14 +158,19 @@ def inspection(report) -> OrchestratorStatus:
     return OrchestratorStatus(services=services, preflight=load_latest_report(settings))
 
 
-def start_services():
+def install_service_units():
     destination = Path.home() / ".config/systemd/user"
     destination.mkdir(parents=True, exist_ok=True)
     for name in (*UNITS, "so101-suite.target"):
         shutil.copyfile(ROOT / "config/services" / name, destination / name)
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=True, start_new_session=True)
+
+
+def start_services(*, install: bool = True):
+    if install:
+        install_service_units()
     subprocess.run(
-        ["systemctl", "--user", "start", *UNITS, "so101-suite.target"],
+        ["systemctl", "--user", "start", "so101-suite.target"],
         check=True,
         start_new_session=True,
     )
@@ -148,31 +179,62 @@ def start_services():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "action", choices=("up", "restart", "status", "down"), nargs="?", default="up"
+        "action", choices=("up", "restart", "status", "down", "camanalyze"), nargs="?", default="up"
     )
     parser.add_argument("--json", action="store_true", help="Print complete status as JSON")
+    parser.add_argument(
+        "--inventory",
+        action="store_true",
+        help="Enumerate cameras for CamAnalyze without streaming",
+    )
     parser.add_argument(
         "--open", action="store_true", help="Open a fresh data collection dashboard"
     )
     args = parser.parse_args()
+    if args.inventory:
+        if args.action != "camanalyze":
+            parser.error("--inventory requires camanalyze")
+        print(json.dumps(inventory(), indent=2))
+        return
     if args.action == "restart":
         require_idle_restart()
+        install_service_units()
         subprocess.run(["systemctl", "--user", "stop", "so101-suite.target", *UNITS], check=True)
     if args.action in {"up", "restart"}:
-        start_services()
+        start_services(install=args.action == "up")
         deadline = time.monotonic() + 30
-        while not status()["all_local_online"] and time.monotonic() < deadline:
+        while not status()["startup_ready"] and time.monotonic() < deadline:
             time.sleep(0.25)
     elif args.action == "down":
-        motor = fetch("http://127.0.0.1:8000/api/robot/status")
-        control = fetch("http://127.0.0.1:8000/api/control/state")
+        try:
+            motor = fetch("http://127.0.0.1:8000/api/robot/status")
+            control = fetch("http://127.0.0.1:8000/api/control/state")
+        except OSError:
+            raise SystemExit(
+                "Shutdown blocked. Motor API is unreachable, so torque off could not be verified.\n"
+                "No services were stopped. Run `so101 status` to see what is still running."
+            ) from None
+        except ValueError:
+            raise SystemExit(
+                "Shutdown blocked. Motor API returned invalid status. "
+                "No services were stopped. Run `so101 status` to inspect the suite."
+            ) from None
         if motor["torque_state"] != "off" or control["armed"] or motor["stop_state"] != "none":
-            raise RuntimeError(
-                "Finish the operator stop and confirm torque OFF before stopping services"
+            raise SystemExit(
+                "Shutdown blocked. Finish the operator stop in SoTeleop and confirm torque off, "
+                "then run `so101 down` again."
             )
         subprocess.run(["systemctl", "--user", "stop", "so101-suite.target", *UNITS], check=True)
+    if args.action == "camanalyze":
+        cameras = camera_status()
+        if args.json:
+            print(json.dumps(cameras, indent=2))
+        else:
+            for name, camera in cameras.items():
+                print(f"{name:14} {camera_summary(camera)}")
+        return
     report = status()
-    if args.open and report["motor"].get("backend") == "real":
+    if args.open and report["startup_ready"]:
         webbrowser.open(f"http://127.0.0.1:8000/teleop?refresh={time.time_ns()}")
     orchestrator = inspection(report)
     if args.json:
@@ -190,12 +252,10 @@ def main():
         print(f"Hardware preflight: {preflight.overall} · {preflight.created_at}")
         for check in preflight.checks:
             if check.status in {"fail", "warn"} or (check.status == "skip" and check.blocking):
-                print(f"  {check.title} · {check.message}")
-    for name in ("obsbot", "camera_1", "camera_2", "realsense"):
-        camera = report[name]
-        measured = camera.get("actual_preview_fps")
-        rate = f"{measured:.1f} measured fps" if measured is not None else "fps not reported"
-        print(f"{name:14} {'live' if camera.get('live') else 'unavailable'} · {rate}")
+                arm = f" ({check.arm})" if check.arm else ""
+                print(f"  {check.title}{arm} · {check.message}")
+    for name in CAMERA_PORTS:
+        print(f"{name:14} {camera_summary(report[name])}")
     print(
         f"Motor safety: {report['motion_state']['safety_state']} · "
         f"torque {report['motion_state']['torque_state']}"
@@ -209,10 +269,12 @@ def main():
     capture_location = recording.get("path") or recording.get("storage_path")
     print(f"MCAP: {capture_state} · {capture_location or recording.get('error', 'unavailable')}")
     print("Upload: disabled · awaiting destination and selected recordings")
+    startup = "ready" if report["startup_ready"] else " · ".join(report["startup_blockers"])
+    print(f"Suite startup: {startup}")
     print(
         f"All local services online: {report['all_local_online']} (does not mean ready for motion)"
     )
-    if args.action in {"up", "restart"} and not report["all_local_online"]:
+    if args.action in {"up", "restart"} and not report["startup_ready"]:
         raise SystemExit(1)
 
 

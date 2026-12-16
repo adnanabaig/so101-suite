@@ -260,6 +260,24 @@ class LeRobotPolicy:
         features = getattr(getattr(self._policy, "config", None), "input_features", None)
         return frozenset(features) if features else None
 
+    @property
+    def input_image_shapes(self) -> dict[str, tuple[int, int, int]]:
+        """HxWxC of each declared camera input, as trained (rollout shape check)."""
+        from .image_inputs import declared_image_shapes
+
+        self._ensure()
+        config = getattr(self._policy, "config", None)
+        return declared_image_shapes(getattr(config, "input_features", None))
+
+    @property
+    def image_preprocessing(self) -> dict | None:
+        """The export crop/resize this checkpoint was trained with (None: none recorded)."""
+        from .image_inputs import checkpoint_preprocessing
+
+        if not hasattr(self, "_image_preprocessing"):
+            self._image_preprocessing = checkpoint_preprocessing(self.model_path)
+        return self._image_preprocessing
+
     def select_action(self, observation: dict[str, np.ndarray]) -> dict[str, float]:
         self._ensure()
         assert self._policy is not None

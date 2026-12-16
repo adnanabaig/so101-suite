@@ -1,0 +1,52 @@
+{
+  "L1 -X wall (upstream CameraMount face)": {
+    "score": 0.1608785766095251,
+    "lens": [
+      -40.0,
+      -2.5,
+      5.0
+    ],
+    "tilt": 50,
+    "margin": 0.2581398521806394,
+    "range": 78.6615662967942,
+    "v": [
+      0.5806783612288928,
+      0.5806783612288928
+    ],
+    "lever": 63.564856935619,
+    "d": [
+      0.766044443118978,
+      0.0,
+      -0.6427876096865394
+    ],
+    "feasible": true,
+    "occlusion": null,
+    "sweep_best_indexing": 0,
+    "sweep_collisions": 0,
+    "screw_spacing": 14.0,
+    "print_holes": "horizontal in the base print (upstream holes, bridged)",
+    "access": "from -X along the screw axis with the bracket off; bracket blocks nothing of the gripper",
+    "cable": "USB exits beside the base -X wall, routes up past the top plate to the arm"
+  },
+  "L2 -X top-plate tongue (new, z-screws)": {
+    "feasible": false,
+    "rejected_framing": 1593,
+    "rejected_envelope": 9,
+    "best_margin_any_pose": 0.4387233874544326,
+    "candidates": 1438
+  },
+  "L3 +X top-plate fork ends (over servo tail)": {
+    "feasible": false,
+    "rejected_framing": 1585,
+    "rejected_envelope": 1455,
+    "best_margin_any_pose": 0.4390298814974337,
+    "candidates": 0
+  },
+  "L4 \u00b1Y shield side": {
+    "feasible": false,
+    "rejected_framing": 87,
+    "rejected_envelope": 105,
+    "best_margin_any_pose": 0.3334255455268249,
+    "candidates": 0
+  }
+}
